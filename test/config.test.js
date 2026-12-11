@@ -20,6 +20,28 @@ test('matchGlob handles ** * and ?', () => {
   assert.equal(matchGlob('src/?.js', 'src/ab.js'), false);
   assert.equal(matchGlob('dist/**', 'src/dist.js'), false);
 });
+test('** crosses folders, **/ also matches no folder, and * stays inside one folder', () => {
+  assert.equal(matchGlob('src/**/*.js', 'src/c.js'), true);
+  assert.equal(matchGlob('src/**/*.js', 'src/a/b/c.js'), true);
+  assert.equal(matchGlob('src/**.js', 'src/a/c.js'), true);
+  assert.equal(matchGlob('src/*.js', 'src/a/c.js'), false);
+  assert.equal(matchGlob('docs/**', 'docs/a\nb.md'), true);
+});
+
+test('a pattern with many wildcards is checked quickly (#169)', () => {
+  // Sized so a backtracking matcher fails here in about a second instead of hanging the run.
+  const cases = [
+    ['**/'.repeat(8) + 'zz', 'a/'.repeat(30) + 'b.js'],
+    ['**a'.repeat(6) + 'z', 'a'.repeat(60)],
+    ['*a'.repeat(6) + 'z', 'a'.repeat(60)],
+  ];
+  for (const [pattern, path] of cases) {
+    const start = performance.now();
+    assert.equal(matchGlob(pattern, path), false);
+    assert.ok(performance.now() - start < 100, `${pattern} took too long`);
+  }
+});
+
 test('folder ignore patterns work with common path formats', () => {
   assert.equal(matchGlob('docs', 'docs/x.js'), true);
   assert.equal(matchGlob('docs/', 'docs/x.js'), true);

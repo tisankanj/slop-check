@@ -24,6 +24,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- An `ignore` pattern that repeats `**/` or `**` no longer stalls slop-check. Ten `**/` in a row
+  took 27 seconds for each file 30 folders deep, and each extra one took about 4.5 times longer.
+  Patterns give the same results as before, except that `**` now also matches across a line
+  break in a file name ([#169](https://github.com/tisankanj/slop-check/issues/169)).
 - The Action escapes text from `.slopcheckrc.json` in its warnings and errors, so a config key
   that holds a newline can no longer print a forged workflow command, such as an `::error`
   annotation, in the job log ([#169](https://github.com/tisankanj/slop-check/issues/169)).

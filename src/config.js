@@ -38,28 +38,93 @@ export const DEFAULT_IGNORE = [
   '*.pbjson.dart',
 ];
 
-function globToRegExp(pattern) {
-  let source = '';
+// Globs already split into parts. A pattern is checked against every file, so it is
+// split once.
+const parsedGlobs = new Map();
+
+// Splits a glob into parts: `**/` (any folders, or none), `**` (anything), `*` (anything
+// inside one folder name), `?` (one character that is not `/`) and plain characters.
+// The plain text at the end is kept apart as `ending`, because most paths can be
+// ruled out by checking how they end.
+function parseGlob(pattern) {
+  const parts = [];
   let i = 0;
   while (i < pattern.length) {
     if (pattern.startsWith('**/', i)) {
-      source += '(?:.*/)?';
+      parts.push({ type: 'folders' });
       i += 3;
     } else if (pattern.startsWith('**', i)) {
-      source += '.*';
+      parts.push({ type: 'anything' });
       i += 2;
     } else if (pattern[i] === '*') {
-      source += '[^/]*';
+      parts.push({ type: 'name' });
       i += 1;
     } else if (pattern[i] === '?') {
-      source += '[^/]';
+      parts.push({ type: 'one' });
       i += 1;
     } else {
-      source += pattern[i].replace(/[.+^${}()|[\]\\]/g, '\\$&');
+      parts.push({ type: 'char', char: pattern[i] });
       i += 1;
     }
   }
-  return new RegExp(`^${source}$`);
+
+  let ending = '';
+  while (parts.length > 0 && parts[parts.length - 1].type === 'char') {
+    ending = parts.pop().char + ending;
+  }
+  return { parts, ending };
+}
+
+// True when the whole path matches the glob. A regular expression here can take
+// exponential time on a pattern such as `**/**/**/x`, and a pull request controls the
+// patterns in `.slopcheckrc.json` (#169). So this works from the last part back to the
+// first, and checks each part against each path position once.
+function globMatches(pattern, path) {
+  let glob = parsedGlobs.get(pattern);
+  if (!glob) {
+    glob = parseGlob(pattern);
+    parsedGlobs.set(pattern, glob);
+  }
+  if (!path.endsWith(glob.ending)) {
+    return false;
+  }
+
+  const rest = path.slice(0, path.length - glob.ending.length);
+  const size = rest.length;
+  // after[j] is 1 when the parts after the current one match rest.slice(j).
+  let after = new Uint8Array(size + 1);
+  let here = new Uint8Array(size + 1);
+  after[size] = 1;
+
+  for (let i = glob.parts.length - 1; i >= 0; i -= 1) {
+    const type = glob.parts[i].type;
+    const char = glob.parts[i].char;
+    // For `**/`: some `/` at or after j ends the folders and the rest matches after it.
+    let folderEndAhead = false;
+
+    for (let j = size; j >= 0; j -= 1) {
+      const atEnd = j === size;
+      if (type === 'char') {
+        here[j] = !atEnd && rest[j] === char && after[j + 1] ? 1 : 0;
+      } else if (type === 'one') {
+        here[j] = !atEnd && rest[j] !== '/' && after[j + 1] ? 1 : 0;
+      } else if (type === 'name') {
+        here[j] = after[j] || (!atEnd && rest[j] !== '/' && here[j + 1]) ? 1 : 0;
+      } else if (type === 'anything') {
+        here[j] = after[j] || (!atEnd && here[j + 1]) ? 1 : 0;
+      } else {
+        if (!atEnd && rest[j] === '/' && after[j + 1]) {
+          folderEndAhead = true;
+        }
+        here[j] = after[j] || folderEndAhead ? 1 : 0;
+      }
+    }
+
+    const swap = after;
+    after = here;
+    here = swap;
+  }
+  return after[0] === 1;
 }
 
 export function matchGlob(pattern, path) {
@@ -73,16 +138,16 @@ export function matchGlob(pattern, path) {
   // A plain name should match both files and folders at any depth.
   if (!normalizedPattern.includes('/')) {
     const filePattern = `**/${normalizedPattern}`;
-    const matchesFile = globToRegExp(filePattern).test(path);
+    const matchesFile = globMatches(filePattern, path);
 
     const isPlainName = !/[*?]/.test(normalizedPattern);
     const matchesFolder = isPlainName
-      && globToRegExp(`${filePattern}/**`).test(path);
+      && globMatches(`${filePattern}/**`, path);
 
     return matchesFile || matchesFolder;
   }
 
-  return globToRegExp(normalizedPattern).test(path);
+  return globMatches(normalizedPattern, path);
 }
 
 function isPlainObject(value) {
