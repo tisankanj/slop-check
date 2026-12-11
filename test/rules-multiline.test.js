@@ -132,6 +132,67 @@ describe('empty-catch', () => {
     assert.ok(!ruleIds('a.go', [[3, 'if err != nil {'], [9, '}']]).includes('empty-catch'));
   });
 
+  test('flags empty promise handlers in JavaScript and TypeScript', () => {
+    const handlers = [
+      ['fetchUser(id).catch(() => {});'],
+      ['save(user).catch((err) => {});'],
+      ['load().catch(function () {});'],
+      ['load().catch(err => {', '});'],
+      ['await fetchUser(id).catch(() => {});'],
+      ['}).catch(() => {', '});'],
+    ];
+    for (const path of ['a.js', 'a.jsx', 'a.ts', 'a.tsx']) {
+      for (const handler of handlers) {
+        assert.ok(ruleIds(path, lines(...handler)).includes('empty-catch'), `${path} ${handler[0]}`);
+      }
+    }
+  });
+
+  test('does not flag promise handlers with behavior or a comment', () => {
+    const handlers = [
+      ['fetchUser(id).catch(handleError);'],
+      ["fetchUser(id).catch((err) => logger.warn('user.fetch_failed', { err }));"],
+      ['fetchUser(id).catch(() => null);'],
+      ['load().catch(() => ({}));'],
+      ['load().catch(function () { return null; });'],
+      ['// The next sync retries the save.', 'save(user).catch(() => {});'],
+      ['save(user).catch(() => {', '  // The next sync retries the save.', '});'],
+      ['save(user).catch(() => {}); // The next sync retries the save.'],
+      ['save(user).catch(function () {}); // The next sync retries the save.'],
+      ['save(user).catch(() => {', '}); // The next sync retries the save.'],
+      ['save(user); /* Avoid .catch(() => {}) here. */'],
+      ['save(user);// Avoid .catch(() => {}) here.'],
+      ['const help = "Avoid .catch(() => {}) here.";'],
+    ];
+    for (const path of ['a.js', 'a.jsx', 'a.ts', 'a.tsx']) {
+      for (const handler of handlers) {
+        assert.ok(!ruleIds(path, lines(...handler)).includes('empty-catch'), `${path} ${handler[0]}`);
+      }
+    }
+    assert.ok(!ruleIds('a.js', [[3, 'load().catch(() => {'], [9, '});']]).includes('empty-catch'));
+    assert.ok(!ruleIds('a.kt', lines('load().catch(() => {});')).includes('empty-catch'));
+  });
+
+  test('leaves held promises and used promise results alone', () => {
+    const handlers = [
+      'this.promise.catch(() => {});',
+      'lazyRoutePromise?.catch(() => {});',
+      'this.$initialConnection.catch(() => {});',
+      'options.catch == null || options.catch(() => {});',
+      'promise = Promise.reject().catch(() => {});',
+      'return this.capability.promise.catch(() => {});',
+      'yield fetchUser(id).catch(() => {});',
+      'const stats = await Promise.all(files.map((file) => fsp.stat(file).catch(() => {})));',
+      'items.forEach((item) => save(item).catch(() => {}));',
+      'Fake.catch(function () {});',
+    ];
+    for (const path of ['a.js', 'a.jsx', 'a.ts', 'a.tsx']) {
+      for (const handler of handlers) {
+        assert.ok(!ruleIds(path, lines(handler)).includes('empty-catch'), `${path} ${handler}`);
+      }
+    }
+  });
+
   test('flags empty Ruby rescue blocks', () => {
     const flagged = (...texts) => ruleIds('a.rb', lines(...texts)).includes('empty-catch');
     assert.ok(flagged('rescue => e', 'end'));

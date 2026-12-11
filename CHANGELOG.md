@@ -16,6 +16,12 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   not read as code, and `restating-comment` and `change-history-comment` leave docstrings alone
   ([#38](https://github.com/tisankanj/slop-check/issues/38)).
 
+### Changed
+
+- `empty-catch` detects empty handlers on discarded JavaScript and TypeScript
+  promise chains. It skips empty handlers on held promises, including
+  `Fake.catch(function () {})` ([#9](https://github.com/tisankanj/slop-check/issues/9)).
+
 ### Fixed
 
 - The Action escapes text from `.slopcheckrc.json` in its warnings and errors, so a config key
