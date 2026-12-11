@@ -7,6 +7,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `debug-leftover` recognizes debug-only print messages in Java, Go, C#, Kotlin,
+  Ruby, Rust and PHP ([#78](https://github.com/tisankanj/slop-check/issues/78)).
+
 - Python docstrings are read as comments, so `disclaimer-comment`, `narration-comment` and
   `placeholder-code` check them. A docstring is a triple-quoted string right after a `def` or
   `class` header, or at the top of a module; doctest lines (`>>>` and the `...` below one) are
