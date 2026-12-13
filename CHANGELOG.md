@@ -24,6 +24,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `RUST_TEST_ATTR` now recognizes Rust runner test attributes with nested brackets (such as
+  `#[sqlx::test(fixtures("users"))]`) or multi-line argument lists (`#[tokio::test(\n ... \n)]`)
+  as test code while still rejecting `#[test_helper]` and `#[test::other]`
+  ([#172](https://github.com/tisankanj/slop-check/issues/172)).
 - An `ignore` pattern that repeats `**/` or `**` no longer stalls slop-check. Ten `**/` in a row
   took 27 seconds for each file 30 folders deep, and each extra one took about 4.5 times longer.
   Patterns give the same results as before, except that `**` now also matches across a line

@@ -638,9 +638,28 @@ describe('Rust #[cfg(test)] items (#148)', () => {
     )), [18]);
   });
 
+  test('reads runner attributes with nested or multi-line arguments as test code (#172)', () => {
+    assert.deepEqual(debugLines(lines(
+      '#[sqlx::test(fixtures("users"))]',
+      'async fn finds_user(pool: PgPool) {',
+      '    dbg!(&pool);',
+      '}',
+      '',
+      '#[tokio::test(',
+      '    flavor = "multi_thread",',
+      ')]',
+      'async fn runs() {',
+      '    dbg!(1);',
+      '}',
+      '',
+      'fn real() { dbg!(2); }',
+    )), [13]);
+  });
+
   test('other cfg attributes and other languages are not test code', () => {
     assert.deepEqual(debugLines(lines('#[cfg(feature = "trace")]', 'fn trace() {', '    dbg!(1);', '}')), [3]);
     assert.deepEqual(debugLines(lines('#[test_helper]', 'fn helper() {', '    dbg!(1);', '}')), [3]);
+    assert.deepEqual(debugLines(lines('#[test::other]', 'fn other() {', '    dbg!(1);', '}')), [3]);
     const js = checkFile({ path: 'a.js', lines: lines('// #[cfg(test)]', 'function a() {', '  console.debug(x);', '}').map(([number, text]) => ({ number, text })) }, DEFAULT_RULES);
     assert.ok(js.some((finding) => finding.rule === 'debug-leftover'));
   });
