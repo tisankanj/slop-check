@@ -60,6 +60,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- `slop-check-ignore` now skips unknown rule ids in comma-separated lists and continues
+  reading subsequent ids, while still stopping at unknown words after a space
+  ([#222](https://github.com/tisankanj/slop-check/issues/222)).
 - `slop-check-ignore` now reads space-separated rule ids as well as comma-separated ones
   (for example `slop-check-ignore debug-leftover empty-catch`), both on code lines and in
   commit messages. It stops at the first word that is not a known rule id, so a trailing

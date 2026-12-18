@@ -521,6 +521,10 @@ describe('every line', () => {
       ['debug-leftover'],
     );
     assert.deepEqual(
+      ruleIds('a.js', ['try { console.debug(1); } catch (e) {} // slop-check-ignore empty-catch, typo-rule, debug-leftover']),
+      [],
+    );
+    assert.deepEqual(
       ruleIds('a.md', [`supercharge ${EM_DASH} text <!-- slop-check-ignore buzzword em-dash -->`]),
       [],
     );

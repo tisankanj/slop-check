@@ -11,7 +11,8 @@ const KNOWN_RULE_IDS = new Set(RULES.map((rule) => rule.id));
 // Stops before `-->` so an HTML comment closing without a space keeps the last rule id.
 const RULE_WORD = String.raw`([a-z0-9]+(?:-[a-z0-9]+)*)(?=-->|$|[^a-z0-9-])`;
 const FIRST_RULE_WORD = new RegExp(`^\\s+${RULE_WORD}`);
-const NEXT_RULE_WORD = new RegExp(`^(?:\\s*,\\s*|\\s+)${RULE_WORD}`);
+const NEXT_COMMA_RULE_WORD = new RegExp(`^\\s*,\\s*${RULE_WORD}`);
+const NEXT_SPACE_RULE_WORD = new RegExp(`^\\s+${RULE_WORD}`);
 
 function ignoredRulesFor(text) {
   const idx = text.indexOf(IGNORE_MARKER);
@@ -26,12 +27,20 @@ function ignoredRulesFor(text) {
   const ids = new Set([first[1]]);
   rest = rest.slice(first[0].length);
   while (true) {
-    const next = NEXT_RULE_WORD.exec(rest);
-    if (!next || !KNOWN_RULE_IDS.has(next[1])) {
+    const comma = NEXT_COMMA_RULE_WORD.exec(rest);
+    if (comma) {
+      if (KNOWN_RULE_IDS.has(comma[1])) {
+        ids.add(comma[1]);
+      }
+      rest = rest.slice(comma[0].length);
+      continue;
+    }
+    const space = NEXT_SPACE_RULE_WORD.exec(rest);
+    if (!space || !KNOWN_RULE_IDS.has(space[1])) {
       break;
     }
-    ids.add(next[1]);
-    rest = rest.slice(next[0].length);
+    ids.add(space[1]);
+    rest = rest.slice(space[0].length);
   }
   return ids;
 }
