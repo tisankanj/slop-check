@@ -5,6 +5,13 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Added
+
+- `secret-fallback` flags a secret read from the environment with a non-empty literal fallback, such
+  as `process.env.JWT_SECRET || 'secret'`, in JavaScript, TypeScript, Python and Ruby. It is on by default.
+  **Behaviour change:** existing projects with a failing-score threshold may see new findings and fail on
+  upgrade. To keep the old result, set `"secret-fallback": "off"` in `.slopcheckrc.json`.
+
 ## [1.8.0] - 2026-12-26
 
 ### Added

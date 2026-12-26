@@ -311,6 +311,20 @@ function isPlaceholderValue(text) {
   return false;
 }
 
+// A secret read from the environment with a literal fallback. The app then starts without the
+// variable and signs with a word that is in the repository. TOKEN_TTL does not end in a secret word.
+const SECRET_FALLBACK = [
+  /\bprocess\.env(?:\.[A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|SECRET_KEY)|\[\s*['"][A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|SECRET_KEY)['"]\s*\])\s*(?:\|\||\?\?)\s*(?:'[^']|"[^"])/,
+  /\bos\.(?:environ\.get|getenv)\(\s*['"][A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|SECRET_KEY)['"]\s*,\s*(?:'[^']|"[^"])/,
+  /\bENV\.fetch\(\s*['"][A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|SECRET_KEY)['"]\s*,\s*(?:'[^']|"[^"])/,
+  /\bENV\[\s*['"][A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|SECRET_KEY)['"]\s*\]\s*\|\|\s*(?:'[^']|"[^"])/,
+];
+const SECRET_FALLBACK_EXTENSIONS = ['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'py', 'rb'];
+
+function hasSecretFallback(text) {
+  return SECRET_FALLBACK.some((pattern) => pattern.test(text));
+}
+
 // The copyright, registered and trademark signs count as pictographic in Unicode.
 const EMOJI = /(?![©®™])\p{Extended_Pictographic}/u;
 const EMOJI_AT_START = /^(?![©®™])\p{Extended_Pictographic}/u;
@@ -1189,6 +1203,15 @@ export const RULES = [
       }
       return !ctx.isCommentLine && isPlaceholderValue(ctx.text);
     },
+  },
+  {
+    id: 'secret-fallback',
+    weight: MEDIUM,
+    defaultOn: true,
+    scope: 'line',
+    message: 'Secret with a public fallback. Stop when the variable is missing.',
+    appliesTo: (file) => SECRET_FALLBACK_EXTENSIONS.includes(file.extension) && !file.isTest && !file.isExample,
+    check: (ctx) => !ctx.isCommentLine && hasSecretFallback(ctx.text) && !isPlaceholderValue(ctx.text),
   },
   {
     id: 'restating-comment',

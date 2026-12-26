@@ -459,6 +459,29 @@ user.password = input.password;
 user.passwordHash = await hashPassword(input.password);
 ```
 
+## secret-fallback
+
+Medium. On by default. JavaScript, TypeScript, Python and Ruby only. Skips test and example
+files, the same as `placeholder-value`.
+
+Catches a variable whose name ends in `SECRET`, `PASSWORD`, `TOKEN`, `API_KEY`,
+`PRIVATE_KEY` or `SECRET_KEY` when a non-empty string literal is the fallback. The
+report does not print the fallback. `TOKEN_TTL` and `PASSWORD_MIN_LENGTH` do not count.
+Empty strings, `null` and `undefined` are not flagged, because the app can check for them.
+A line that `placeholder-value` already flags gives one finding.
+
+Why: when the variable is missing in production, the app starts anyway and signs its tokens
+with a word that is in the repository.
+
+```js
+// Bad
+const secret = process.env.JWT_SECRET || 'your-secret-key';
+
+// Good
+const secret = process.env.JWT_SECRET;
+if (!secret) throw new Error('JWT_SECRET is not set');
+```
+
 ## placeholder-value
 
 Medium. On by default. Skips test files, example files, `CONTRIBUTING` Markdown files
