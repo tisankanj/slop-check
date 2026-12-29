@@ -306,23 +306,25 @@ function ruleDocUrl(rule) {
 // The Action and `--format github` print the same lines. Only `restHint`, the text about the findings
 // that were left out, differs, since the command line has no job summary.
 export function formatAnnotations(findings, restHint = 'See the job summary for the rest.') {
-  const fileFindings = findings.filter((finding) => finding.file && Number.isInteger(finding.line));
+  // Commit-msg findings have no file/line but still cause the job to fail.
+  // Include them with a placeholder so they appear in the job log.
+  const fileFindings = findings.filter((finding) => !finding.cell);
   fileFindings.sort(byWeightThenLocation);
   const lines = [];
   const remaining = { ...ANNOTATION_LIMITS };
   for (const finding of fileFindings) {
-    // A notebook finding has a cell line, which is not a line of the .ipynb file.
-    if (finding.cell) continue;
+    const path = finding.file ?? 'commit-msg';
+    const line = Number.isInteger(finding.line) ? finding.line : 1;
     const level = finding.level === 'warn' ? 'low' : severityOf(finding);
     if (remaining[level] === 0) continue;
     remaining[level] -= 1;
-    const file = escapeProperty(finding.file);
+    const file = escapeProperty(path);
     const title = escapeProperty(finding.rule);
     const message = escapeMessage(`${finding.message} ${ruleDocUrl(finding.rule)}`);
-    lines.push(`::${ANNOTATION_COMMANDS[level]} file=${file},line=${finding.line},title=${title}::${message}`);
+    lines.push(`::${ANNOTATION_COMMANDS[level]} file=${file},line=${line},title=${title}::${message}`);
   }
   if (lines.length < fileFindings.length) {
-    lines.push(`slop-check: Annotated ${lines.length} of ${fileFindings.length} file findings. ${restHint}`);
+    lines.push(`slop-check: Annotated ${lines.length} of ${fileFindings.length} findings. ${restHint}`);
   }
   return lines;
 }
@@ -341,17 +343,22 @@ function gitlabSeverity(weight) {
 }
 
 export function formatGitlab(result) {
-  const entries = result.findings
-    .filter((finding) => finding.file)
-    .map((finding) => ({
+  const entries = result.findings.map((finding) => {
+    // Commit-msg findings have no file/line but still cause the job to fail.
+    // Use a placeholder so the finding is visible in GitLab code-quality output
+    // instead of being silently dropped.
+    const path = finding.file ?? 'commit-msg';
+    const line = finding.line ?? 1;
+    return {
       description: finding.message,
       check_name: finding.rule,
       fingerprint: createHash('sha256')
-        .update(`${finding.rule}:${finding.file}:${finding.line ?? 1}:${finding.message}`)
+        .update(`${finding.rule}:${path}:${line}:${finding.message}`)
         .digest('hex'),
       severity: finding.level === 'warn' ? 'info' : gitlabSeverity(finding.weight),
-      location: { path: finding.file, lines: { begin: finding.line ?? 1 } },
-    }));
+      location: { path, lines: { begin: line } },
+    };
+  });
   return `${JSON.stringify(entries, null, 2)}\n`;
 }
 
@@ -370,11 +377,12 @@ function sarifLevel(weight) {
 }
 
 export function formatSarif(result, options = {}) {
-  // A notebook finding has a cell line, which is not a line of the .ipynb file.
-  const fileFindings = result.findings.filter((finding) => finding.file && !finding.cell);
+  // Commit-msg findings have no file/line but still cause the job to fail.
+  // Include them with a placeholder path so they are visible in SARIF output.
+  const allFindings = result.findings.filter((finding) => !finding.cell);
   const rulesRef = options.version ? `v${options.version}` : 'main';
   const rulesById = new Map();
-  for (const finding of fileFindings) {
+  for (const finding of allFindings) {
     if (!rulesById.has(finding.rule)) {
       const ruleDef = RULES_BY_ID.get(finding.rule);
       rulesById.set(finding.rule, {
@@ -386,19 +394,24 @@ export function formatSarif(result, options = {}) {
     }
   }
 
-  const results = fileFindings.map((finding) => ({
-    ruleId: finding.rule,
-    level: finding.level === 'warn' ? 'note' : sarifLevel(finding.weight),
-    message: { text: finding.message },
-    locations: [
-      {
-        physicalLocation: {
-          artifactLocation: { uri: sarifUri(finding.file) },
-          region: { startLine: finding.line ?? 1 },
+  const results = allFindings.map((finding) => {
+    // Commit-msg findings have no file/line. Use a placeholder path.
+    const path = finding.file ?? 'commit-msg';
+    const line = finding.line ?? 1;
+    return {
+      ruleId: finding.rule,
+      level: finding.level === 'warn' ? 'note' : sarifLevel(finding.weight),
+      message: { text: finding.message },
+      locations: [
+        {
+          physicalLocation: {
+            artifactLocation: { uri: sarifUri(path) },
+            region: { startLine: line },
+          },
         },
-      },
-    ],
-  }));
+      ],
+    };
+  });
 
   const log = {
     $schema: SARIF_SCHEMA,
