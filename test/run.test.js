@@ -40,6 +40,37 @@ test('notebook cell magics select their own language and preserve Python line ma
   assert.deepEqual(result.findings.map(({ cell }) => cell), [1, 2, 3, 5, 6, 7, 8, 9]);
 });
 
+test('standalone Databricks magics select the cell language without changing line numbers (#903)', (t) => {
+  const dir = makeRepo(t);
+  const sources = [
+    '%sql\n-- rest of the code remains the same\nselect 1',
+    '%scala\n// Let me check this\nval n = 1',
+    '%sh\n# Let me check this\necho ok',
+    '%r\n# Let me check this\nx <- 1',
+    '%md \r\nI hope this helps!',
+    '%matplotlib inline\n# Let me check this',
+    '%load_ext sql\n# Let me check this',
+    '%sql select 1\n# Let me check this',
+    '%scala val n = 1\n# Let me check this',
+    '%unknown\n# Let me check this',
+    '%%unknown\n# Let me check this',
+    '%%scala\n// Let me check this',
+    '%%r\n# Let me check this',
+    '%%md\nI hope this helps!',
+  ];
+  writeFileSync(join(dir, 'databricks.ipynb'), JSON.stringify({
+    cells: sources.map((source) => ({ cell_type: 'code', source })),
+  }));
+  git(dir, 'add', 'databricks.ipynb');
+
+  for (const mode of ['staged', 'all']) {
+    const result = runCheck({ cwd: dir, mode, notebooks: true });
+    assert.deepEqual(result.findings.map(({ cell, line }) => [cell, line]),
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14].map((cell) => [cell, 2]), mode);
+    assert.equal(result.findings.find(({ cell }) => cell === 5).rule, 'chat-reply-markdown');
+  }
+});
+
 test('Python cell magics are checked, and a %%writefile cell of a test notebook is test code', (t) => {
   const dir = makeRepo(t);
   const cells = ['%%timeit -n 10', '%%prun', '%%python3', '%%writefile -a "app.py"', '%%html'].map((magic) => (

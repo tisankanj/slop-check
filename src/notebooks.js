@@ -21,14 +21,19 @@ const aliases = {
 
 // Cell magics that name another language, and those that run the cell in the kernel language.
 const magicExtensions = {
-  bash: 'sh', javascript: 'js', js: 'js', perl: 'pl', python: 'py', python3: 'py', ruby: 'rb', sh: 'sh', sql: 'sql',
+  bash: 'sh', javascript: 'js', js: 'js', md: 'md', perl: 'pl', python: 'py', python3: 'py',
+  r: 'r', ruby: 'rb', scala: 'scala', sh: 'sh', sql: 'sql',
 };
 const kernelMagics = ['capture', 'prun', 'time', 'timeit'];
 
 // Keep the notebook's test markers when choosing a language for the cell.
 // An unknown magic skips the cell.
 function cellLanguagePath(path, kernelPath, firstLine) {
-  if (!firstLine.startsWith('%%')) return kernelPath;
+  if (!firstLine.startsWith('%%')) {
+    // Databricks uses a standalone single-percent line; inline IPython magics keep the kernel.
+    const match = /^%(sql|scala|sh|r|md)\s*$/.exec(firstLine);
+    return match ? `${path}.${magicExtensions[match[1]]}` : kernelPath;
+  }
   const words = firstLine.slice(2).trim().split(/\s+/);
   const magic = words[0].toLowerCase();
   if (kernelMagics.includes(magic)) return kernelPath;

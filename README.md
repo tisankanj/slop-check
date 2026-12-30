@@ -311,9 +311,11 @@ cells whose type or source changed when it checks a branch or a range. The GitHu
 both kinds with `scope: all`, and the changed ones with `scope: diff`. A notebook that was renamed and
 run again in the same change can count as new. `--path` works in all of them.
 Markdown cells use the same rules as `.md` files. Code cells use the kernel language, defaulting to Python if none is recorded. A cell that starts with `%%javascript`,
-`%%js`, `%%bash`, `%%sh`, `%%sql`, `%%ruby`, `%%perl` or `%%python` is read in that language, and a `%%writefile`
-cell in the language of its file. `%%time`, `%%timeit`, `%%prun` and `%%capture` keep the kernel language. A cell
-with another magic, or a file type that slop-check does not read, is skipped. Text, Markdown and `--json`
+`%%js`, `%%bash`, `%%sh`, `%%sql`, `%%ruby`, `%%perl`, `%%python`, `%%scala`, `%%r` or `%%md` is read in
+that language, and a `%%writefile` cell in the language of its file. A standalone first line of `%sql`, `%scala`,
+`%sh`, `%r` or `%md` selects the Databricks cell language; single-percent commands with arguments keep the kernel.
+`%%time`, `%%timeit`, `%%prun` and `%%capture` keep the kernel language. A cell with another double-percent
+magic, or a file type that slop-check does not read, is skipped. Text, Markdown and `--json`
 reports use one-based cell and cell-local line numbers. `slop-check-ignore-file` in either kind of cell counts
 for the whole notebook. Raw cells, attachments, outputs and notebook metadata are not linted, and no cell is
 executed. The same 1 MiB source-file limit applies to notebooks.
