@@ -3421,6 +3421,28 @@ test('missing-npm-script suppresses same-line relative folder hints without hidi
   );
 });
 
+test('missing-npm-script splits Markdown table cells on pipes preceded by an even number of backslashes', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  commitFile(dir, 'README.md', [
+    '| `npm run migrate:all` \\\\| See examples in `docs/` |',
+    '| `npm run migrate:all` \\| See examples in `docs/` |',
+    '| `npm run migrate:all` \\\\\\| See examples in `docs/` |',
+    '| `npm run migrate:all` \\\\\\\\| See examples in `docs/` |',
+    '',
+  ].join('\n'));
+
+  const result = runCheck({ cwd: dir, mode: 'branch', committedOnly: true });
+  assert.deepEqual(
+    result.findings.map(({ rule, file, line }) => [rule, file, line]),
+    [
+      ['missing-npm-script', 'README.md', 1],
+      ['missing-npm-script', 'README.md', 4],
+    ],
+  );
+});
+
 test('missing-npm-script accepts a script of a package below the Markdown file (#919)', (t) => {
   const dir = makeRepo(t);
   commitFile(dir, 'package.json', JSON.stringify({ scripts: { test: 'node --test' } }));
