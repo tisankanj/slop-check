@@ -79,12 +79,12 @@ function ignoredRulesFor(text, knownRuleIds = KNOWN_RULE_IDS) {
 }
 
 // A file or block marker is read only where it starts a line or follows a comment opener
-// (`//`, `/*`, `*`, `#`, `--`, `<!--`, `{-`, `{{--`, `<%#`, or `;` at the line start), and only as a whole word. Prose that names the marker
+// (`//`, `/*`, `*`, `#`, `--`, `<!--`, `{-`, `{{--`, `<%#`, or `;` or `!` at the line start), and only as a whole word. Prose that names the marker
 // ("use slop-check-ignore-file to skip"), bold text, quoted names and look-alikes such as
 // `slop-check-ignore-endpoint` are not markers. An opener right after a quote or backtick is
 // text that talks about a comment (`'// slop-check-ignore-file'`), not a comment (#49).
 const AFTER_QUOTE = String.raw`(?<!['"\`][\/*#<!{\[-]{0,4})`;
-const COMMENT_OPENER = String.raw`(?:^[ \t]*(?:;+[ \t]*)?|${AFTER_QUOTE}(?:\/\/|\/\*|#|--\[\[|--|<!--|\{-|\{\{--|\<%#|\{#-|\{%-?[ \t]*comment[ \t]*-?%\})[ \t]*|${AFTER_QUOTE}\*[ \t]+)`;
+const COMMENT_OPENER = String.raw`(?:^[ \t]*(?:[;!]+[ \t]*)?|${AFTER_QUOTE}(?:\/\/|\/\*|#|--\[\[|--|<!--|\{-|\{\{--|\<%#|\{#-|\{%-?[ \t]*comment[ \t]*-?%\})[ \t]*|${AFTER_QUOTE}\*[ \t]+)`;
 const markerPattern = (kind) => new RegExp(`${COMMENT_OPENER}${IGNORE_MARKER}-${kind}(?![\\w-])`);
 const IGNORE_FILE_PATTERN = markerPattern('file');
 const IGNORE_START_PATTERN = markerPattern('start');

@@ -11,7 +11,12 @@ const SEMICOLON_EXTENSIONS = ['ini', 'cfg'];
 const QUOTED_SETTING = /(?<![^\s=:,(])(["'])(?:\\.|(?!\1)[^\\])*\1/g;
 
 // A marker needs a space before it, so the `#` in `https://x.io/#top` or in a password is no comment.
+// A .properties file has a second marker, `!`, which counts only as the first character of its line:
+// in `password=Hello!` and `greeting=Wow ! great` it is part of the value.
 function readSettingsComment(text, extension) {
+  if (extension === 'properties' && text.startsWith('!')) {
+    return text.replace(/^[#!]+/, '').trim();
+  }
   const unquoted = text.replace(QUOTED_SETTING, (value) => '_'.repeat(value.length));
   const index = unquoted.search(SEMICOLON_EXTENSIONS.includes(extension) ? /(?<!\S)[#;]/ : /(?<!\S)#/);
   return index === -1 ? null : text.slice(index).replace(/^[#;]+/, '').trim();
