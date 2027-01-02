@@ -498,6 +498,7 @@ PowerShell `Wait-Debugger` and `Set-PSBreakpoint`, and a standalone Dart
 `debugger();`. A Dart method such as `client.debugger();` stays quiet.
 In Rust it flags the `dbg!` macro. In Ruby it flags `binding.pry`, `binding.irb`,
 `binding.break`, `binding.b` and `byebug`. In PHP it flags calls to `var_dump`, `dd` and `dump`.
+PHP class constructors such as `new Dump($value)` and `new Foo\Dump($value)` are not debug calls.
 In Python it flags `ipdb.set_trace()`, `pudb.set_trace()`, `wdb.set_trace()`,
 `IPython.embed()` and `debugpy.breakpoint()`.
 `breakpoint()` and `console.debug(` inside strings, comments or method names are not flagged.
