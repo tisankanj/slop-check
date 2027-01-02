@@ -7,6 +7,13 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- New option `--hook claude` runs slop-check as a Claude Code hook without a wrapper script: over a limit it exits `2`
+  with the report on stderr, a usage, config or git error exits `1`, and a turn is refused only once
+  ([#1222](https://github.com/tisankanj/slop-check/pull/1222), [@Nitjsefnie](https://github.com/Nitjsefnie)).
+- `rules` and `overrides` accept `"high"`, `"medium"` and `"low"` next to `"on"`, `"off"` and `"warn"`. The rule is then on
+  and its findings get that weight in the score, the gates and every report. An override of `removed-test` now also wins
+  over `"warn"` in the top-level `rules`
+  ([#1223](https://github.com/tisankanj/slop-check/pull/1223), [@Nitjsefnie](https://github.com/Nitjsefnie)).
 - `secret-fallback` checks PHP: `env('JWT_SECRET', 'x')`, `getenv('DB_PASSWORD') ?: 'x'`, `$_ENV['API_TOKEN'] ?? 'x'` and
   `$_SERVER['API_TOKEN'] ?? 'x'`, so a score can go up
   ([#1103](https://github.com/tisankanj/slop-check/pull/1103), [@DonFazen](https://github.com/DonFazen)).
@@ -73,6 +80,13 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- Files in `integration-tests/`, `e2e-tests/`, `unit-tests/` and `unittests/` folders are test files, so they no longer get
+  product-code findings such as `debug-leftover`. `integration_tests/` stays product code
+  ([#1218](https://github.com/tisankanj/slop-check/pull/1218), [@jay23606](https://github.com/jay23606)).
+- With `--path`, the first line of the report names the paths, as in `all tracked files in packages/api` or
+  `changes since origin/main in packages/api`, in text and Markdown. They start at the repository root. The
+  Action comment keeps them in its `Checked:` line only
+  ([#1224](https://github.com/tisankanj/slop-check/pull/1224), [@brishabkc24](https://github.com/brishabkc24)).
 - With `stats: true`, the Action no longer says that the job summary lists the findings left out of the annotations.
   It now points to `stats: false`
   ([#1208](https://github.com/tisankanj/slop-check/pull/1208), [@cigdemsehitoglu](https://github.com/cigdemsehitoglu)).
@@ -110,6 +124,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   ([#1211](https://github.com/tisankanj/slop-check/pull/1211), [@Kswami3](https://github.com/Kswami3)).
 - Markdown reports now list `fail-on-unused-ignores` alongside the other failed limits when unused markers fail a run
   ([#1213](https://github.com/tisankanj/slop-check/pull/1213), [@manjunath-2007](https://github.com/manjunath-2007)).
+- With an empty filename, `--baseline`, `--update-baseline` and `--prune-baseline` now say which option needs a file
+  ([#1217](https://github.com/tisankanj/slop-check/pull/1217), [@syrah09](https://github.com/syrah09)).
 
 ## [1.12.0] - 2026-12-31
 

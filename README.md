@@ -410,12 +410,16 @@ Use a leading dot for the file extension and a supported extension without a dot
 value. Matching ignores case. An unknown language exits `2`. Run `slop-check --print-config cart.inc`
 to see which rules apply. Paths in `ignore`, `overrides` and reports keep the original extension.
 
-Each rule in `rules` or `overrides` accepts `"on"`, `"off"` or `"warn"`. Setting a rule to
+Each rule in `rules` or `overrides` accepts `"on"`, `"off"`, `"warn"`, `"high"`, `"medium"` or `"low"`. Setting a rule to
 `"warn"` keeps it running and reports its findings (marked `[warn]` in text, `"level": "warn"` in
 JSON, `note` in SARIF, `info` in GitLab, and `::notice` in GitHub Actions), without counting them
 toward the score, `--max-score`, `--max-findings` or `--fail-on`. Use `--max-warnings` or `maxWarnings`
 to fail when warnings exceed a limit. In the Action, the same holds for `max-score`,
 `max-findings` and `fail-on`, and `comment: on-findings` still posts a comment for a warning. `"warn"` needs v1.11.0 or later.
+
+`"high"`, `"medium"` or `"low"` turns a rule on and gives its findings that weight (5, 3 or 1) in the score, `failOn`
+and every report, so `"debug-leftover": "high"` with `"failOn": "high"` stops a `debugger`. `"on"` keeps the weight of
+the rule itself, and so does `--rule`, which ignores the config. A severity needs v1.13.0 or later.
 
 `ignore` supports `**`, `*` and `?` glob patterns. You can use folder names such as
 `docs` or `docs/` to ignore a folder and its contents at any depth, or explicit
@@ -430,7 +434,7 @@ The leading `!` needs v1.11.0 or later. Brace lists are not supported and produc
 config patterns. `[` and `]` match themselves, so a route folder such as `app/[slug]/**`
 works as written, but `[abc]` ranges are not supported.
 
-`overrides` sets rules to `"on"`, `"off"` or `"warn"` for matching paths without ignoring the
+`overrides` sets rules to any of these values for matching paths without ignoring the
 rest of the rules on those files. Each entry takes `files` (using the same glob
 patterns as `ignore`) and `rules`. Later entries win over earlier ones, and every
 matching entry wins over the top-level `rules`. Commit messages have no path, so
@@ -763,14 +767,22 @@ same name). Run slop-check when the turn stops:
 }
 ```
 
-The output lands in the transcript next to the turn that caused it. A score
-over 30 makes the command exit 1. Whether exit 1 blocks a turn is the agent's
-own rule, so read your agent's hook docs.
+This shows the report, but it does not refuse a turn. With v1.13.0 or later, add `--hook claude` to the command, as in
+`slop-check --hook claude --max-score 30`. An older version does not know the option and exits `2`, which would refuse
+every turn. The option reads the hook's JSON on stdin and uses the exit codes Claude Code expects:
 
-An agent that feeds hook failures back to the model wants exit code 2 for a
-blocked turn, and a plain exit 1 for a run you want to see but not block. A
-short wrapper gives it both, and works for any agent that reads hooks as
-commands with an exit code:
+- `0`: every limit holds, or there was nothing to check. The turn ends.
+- `2`: a limit failed. The report goes to stderr, so the model reads the findings and the turn goes on.
+- `1`: a usage error, a git error, a broken `.slopcheckrc.json`, or a folder that is not in a git repository. The
+  problem is shown, but the turn is not blocked.
+
+A turn is refused only once: when the JSON has `"stop_hook_active": true`, the command exits `0` without a check, because
+Claude Code sets that on the turn it started after a refusal. Without `--max-score`, `--max-findings`, `--max-warnings`,
+`--fail-on` or a limit in the config, no turn is refused. `--hook` does not work with `--stdin`, `--stdin-filename`,
+`--commit-msg` or `--pre-push`.
+
+Another agent that reads hooks as commands with an exit code, or an older version of slop-check, can use a short wrapper
+that does the same:
 
 ```sh
 #!/bin/sh
@@ -856,6 +868,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --max-warnings <n>       exit 1 if there are more than n warnings
   --fail-on <level>        exit 1 if a finding is at or above high, medium or low
   --exit-zero              report failed limits but exit 0
+  --hook claude            run as a Claude Code hook: over a limit, exit 2 with the report on stderr
   --config <file>          read this config file, not .slopcheckrc.json in the root
   --strict-config          exit 2 when the config has any warning
   --ignore <glob>          skip paths matching glob (repeatable)
@@ -910,8 +923,9 @@ A missing baseline exits with code `2`. Needs v1.12.0 or later.
 `--path` keeps only the files under the paths you give, in branch, `--staged` and `--all` mode. Paths are read
 from the folder you run the command in, and the report still shows repo-relative names. Repeat it for several
 folders. `*` and `**` work as in `ignore` (`--path 'packages/*/src'`). That gives each package in a
-monorepo its own score and its own `--max-score`. When the paths select no file to check, for example a
-package the branch did not touch, slop-check says so on stderr and exits `0`.
+monorepo its own score and its own `--max-score`. The first line of the report names the paths from the repository
+root, as in `all tracked files in packages/api`, so two reports are not mistaken for one. When the paths select no file
+to check, for example a package the branch did not touch, slop-check says so on stderr and exits `0`.
 
 In a sparse checkout, `--all` reads tracked files outside the checkout from the Git index.
 Branch mode uses the same copy for unchanged lines such as ignore markers. Files present on
@@ -979,7 +993,7 @@ A range such as `main..feat` works without checking out `feat`. `main...feat` me
 the markers in them and `.gitattributes` (with Git 2.41 or later) are read from `feat`, but the config file is read from
 the working tree.
 
-Exit codes: `0` done, `1` score above `--max-score`, more findings than `--max-findings`, more warnings than `--max-warnings`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file.
+Exit codes: `0` done, `1` score above `--max-score`, more findings than `--max-findings`, more warnings than `--max-warnings`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file. `--hook claude` swaps `1` and `2`.
 Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows which
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 

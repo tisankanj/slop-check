@@ -32,7 +32,7 @@ test('--version prints the package version', () => {
 test('--help lists every flag', () => {
   const { stdout, code } = run(tmpdir(), ['--help']);
   assert.equal(code, 0);
-  for (const flag of ['--staged', '--pre-push', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--prune-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--show-source', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
+  for (const flag of ['--staged', '--pre-push', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--prune-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--show-source', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--hook', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
     assert.ok(stdout.includes(flag), flag);
   }
 });
@@ -1594,6 +1594,21 @@ test('--path keeps the name of a symlink inside the repository (#1122)', (t) => 
   }
 });
 
+test('the report header names the paths from the repository root (#1186)', (t) => {
+  const repo = makeRepo(t);
+  mkdirSync(join(repo, 'packages/api'), { recursive: true });
+  commitFile(repo, 'packages/api/a.js', 'debugger;\n');
+  const header = (cwd, ...paths) => run(cwd, ['--all', ...paths.flatMap((path) => ['--path', path])]).stdout.split('  ')[1];
+  const api = join(repo, 'packages/api');
+  for (const [cwd, path] of [[repo, 'packages/api'], [repo, './packages/api/'], [repo, api], [api, '.'], [api, api]]) {
+    assert.equal(header(cwd, path), 'all tracked files in packages/api', path);
+  }
+  assert.equal(header(api, '../*'), 'all tracked files in packages/*');
+  for (const path of ['.', repo]) assert.equal(header(repo, path, 'packages/api'), 'all tracked files');
+  assert.equal(header(repo, 'a\n::error::b'), 'all tracked files in a ::error::b');
+  assert.equal(header(repo, 'a'.repeat(300)), `all tracked files in ${'a'.repeat(237)}...`);
+});
+
 test('--path . at the repository root keeps every file', (t) => {
   const repo = makeRepo(t);
   mkdirSync(join(repo, 'packages/api'), { recursive: true });
@@ -2000,6 +2015,16 @@ test('baseline config is relative to the root and only used for full checks', (t
   const diff = run(dir, ['main', '--json']);
   assert.equal(diff.code, 0, diff.stderr);
   assert.equal(JSON.parse(diff.stdout).findings.length, 1);
+});
+
+test('an empty baseline filename reports which option needs a file (#1166)', (t) => {
+  const dir = makeRepo(t);
+  for (const flag of ['--baseline', '--update-baseline', '--prune-baseline']) {
+    const { code, stdout, stderr } = run(dir, ['--all', flag, '']);
+    assert.equal(code, 2, flag);
+    assert.equal(stdout, '', flag);
+    assert.equal(stderr.trim(), `slop-check: ${flag} needs a file`);
+  }
 });
 
 test('--baseline filters before both gates and reports the hidden count', (t) => {
@@ -2632,6 +2657,105 @@ test('a rule set to "warn" reports findings without counting in score or gates (
   assert.equal(forced.code, 1);
 });
 
+test('--hook claude refuses a turn once, with the report on stderr (#933)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, 'a.js'), 'try {\n  work();\n} catch (e) {}\n');
+  const hook = (args, input = '{"hook_event_name":"Stop","stop_hook_active":false}', cwd = dir) => run(cwd, ['--hook', 'claude', ...args], {}, input);
+
+  const refused = hook(['--max-score', '0']);
+  assert.equal(refused.code, 2);
+  assert.equal(refused.stdout, '');
+  assert.match(refused.stderr, /^a\.js\n {3}3 {2}empty-catch /m);
+  assert.match(refused.stderr, /^Score 25 is above the limit of 0\.$/m);
+  assert.equal(hook(['--fail-on', 'high']).code, 2);
+  assert.equal(hook(['--max-score', '0'], '').code, 2);
+  // The usual formats and the exit codes without the option stay as they are.
+  assert.equal(run(dir, ['--max-score', '0'], {}, '{"stop_hook_active":true}').code, 1);
+  const json = hook(['--max-score', '0', '--json']);
+  assert.deepEqual([json.code, json.stdout], [2, '']);
+  assert.match(json.stderr, /"rule": "empty-catch"/);
+
+  for (const input of ['{"stop_hook_active":true}', '{ "stop_hook_active" : true, "cwd": "/x" }\n']) {
+    assert.deepEqual(hook(['--max-score', '0'], input), { code: 0, stdout: '', stderr: '' });
+  }
+  for (const args of [['--max-score', '100'], [], ['--max-score', '0', '--exit-zero']]) {
+    const passed = hook(args);
+    assert.equal(passed.code, 0, args.join(' '));
+    assert.match(passed.stdout, /empty-catch/);
+  }
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"maxScore":0}');
+  assert.equal(hook([]).code, 2);
+});
+
+test('--hook claude exits 1 on every problem that is not a finding (#933)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, 'a.js'), 'try {\n  work();\n} catch (e) {}\n');
+  const hook = (args, input = '{}', cwd = dir) => run(cwd, ['--hook', ...args], {}, input);
+  const cases = [
+    [['claude', '--max-score', 'x'], /--max-score must be a whole number/],
+    [['claude', '--no-such-option'], /Unknown option --no-such-option/],
+    [['claude', 'no-such-base'], /unknown base "no-such-base"/],
+    [['other'], /unknown --hook "other"\. Use --hook claude\./],
+    [['claude', '--stdin'], /--hook cannot be used with --stdin/],
+    [['claude', '--stdin-filename', 'a.js'], /--hook cannot be used with --stdin-filename/],
+    [['claude', '--list-rules'], /--hook only works with a check/],
+    [['claude', '--print-config', 'a.js'], /--print-config cannot be used with --hook/],
+  ];
+  for (const [args, message] of cases) {
+    const { code, stdout, stderr } = hook(args);
+    assert.equal(code, 1, args.join(' '));
+    assert.equal(stdout, '');
+    assert.match(stderr, message);
+  }
+  for (const input of ['not json', '{"stop_hook_active":true']) {
+    const { code, stderr } = hook(['claude', '--max-score', '0'], input);
+    assert.equal(code, 1);
+    assert.match(stderr, /--hook claude needs the JSON of the hook on standard input/);
+  }
+  assert.equal(run(dir, ['--hook=claude', '--max-score', 'x'], {}, '{}').code, 1);
+  assert.equal(run(dir, ['--hook'], {}, '{}').code, 1);
+
+  const outside = hook(['claude', '--max-score', '0'], '{}', makeTempDir(t, 'slop-check-hook-'));
+  assert.equal(outside.code, 1);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{');
+  const broken = hook(['claude', '--max-score', '0']);
+  assert.equal(broken.code, 1);
+  assert.match(broken.stderr, /slop-check: error: /);
+});
+
+test('a rule set to a severity gets that weight in the score, the gates and the lists (#644)', (t) => {
+  const dir = makeRepo(t);
+  const configure = (config) => writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify(config));
+  configure({ rules: { 'debug-leftover': 'high', 'em-dash': 'medium' }, failOn: 'high' });
+  writeFileSync(join(dir, 'a.js'), 'debugger;\n');
+  git(dir, 'add', '.');
+
+  const text = run(dir, ['--staged']);
+  assert.equal(text.code, 1);
+  assert.match(text.stdout, /^1 high, 0 medium, 0 low\./m);
+  assert.doesNotMatch(text.stderr, /must be/);
+  const json = JSON.parse(run(dir, ['--staged', '--json']).stdout);
+  assert.equal(json.score, 25);
+  assert.deepEqual(json.findings.map(({ rule, weight, severity, level }) => [rule, weight, severity, level]), [['debug-leftover', 5, 'high', undefined]]);
+
+  const listed = run(dir, ['--list-rules']).stdout;
+  assert.match(listed, /^debug-leftover +high +on +Debug/m);
+  assert.match(listed, /^em-dash +medium +on +/m);
+  const rules = JSON.parse(run(dir, ['--list-rules', '--json']).stdout);
+  const { weight, severity, enabled, level } = rules.find((rule) => rule.id === 'debug-leftover');
+  assert.deepEqual([weight, severity, enabled, level], [5, 'high', true, undefined]);
+
+  const printed = run(dir, ['--print-config', 'a.js']).stdout;
+  assert.match(printed, /^high   debug-leftover +rules of \.slopcheckrc\.json$/m);
+  assert.match(printed, /^medium em-dash +rules of \.slopcheckrc\.json$/m);
+
+  configure({ rules: { 'debug-leftover': 'high' }, overrides: [{ files: ['a.js'], rules: { 'debug-leftover': 'low' } }], failOn: 'medium' });
+  const lowered = run(dir, ['--staged']);
+  assert.equal(lowered.code, 0);
+  assert.match(lowered.stdout, /^0 high, 0 medium, 1 low\./m);
+});
+
 test('--stdin-filename reads absolute, dotted and subfolder names from the repository root (#456)', (t) => {
   const dir = makeRepo(t);
   mkdirSync(join(dir, 'src'), { recursive: true });
@@ -2948,8 +3072,8 @@ test('--list-rules and --print-config separate and align long custom rule ids (#
   const printed = run(dir, ['--print-config', 'a.js']);
   assert.equal(printed.code, 0, printed.stderr);
   const configRows = printed.stdout.split('\n');
-  const shortConfig = configRows.find((row) => row.startsWith('warn empty-catch '));
-  const longConfig = configRows.find((row) => row.startsWith('on   ' + longId));
+  const shortConfig = configRows.find((row) => row.startsWith('warn   empty-catch '));
+  const longConfig = configRows.find((row) => row.startsWith('on     ' + longId));
   assert.match(longConfig, /no-direct-database-access +customRules of \.slopcheckrc\.json/);
   assert.equal(shortConfig.indexOf('rules of .slopcheckrc.json'), longConfig.indexOf('customRules of .slopcheckrc.json'));
 });

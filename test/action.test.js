@@ -1550,6 +1550,21 @@ test('pull-request-text respects warn-only rules and keeps the finding in the su
   assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /^findings=1$/m);
 });
 
+test('pull-request-text and the job summary use the severity from the config (#644)', async (t) => {
+  const { repo, env, baseSha } = setup(t, { inputs: {
+    INPUT_COMMENT: 'false', 'INPUT_PULL-REQUEST-TEXT': 'true', 'INPUT_FAIL-ON': 'high',
+  } });
+  git(repo, 'reset', '-q', '--hard', 'main');
+  commitFile(repo, '.slopcheckrc.json', '{"rules":{"buzzword":"high"}}');
+  writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({
+    pull_request: { number: 7, base: { sha: baseSha }, title: 'feat: a game-changer', body: null },
+  }));
+  const { result } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(result, { score: 25, failed: true });
+  assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^- pull request title: buzzword:/m);
+  assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /^high=1$/m);
+});
+
 test('pull-request-text rejects values other than true or false (#390)', async (t) => {
   const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false', 'INPUT_PULL-REQUEST-TEXT': 'maybe' } });
   const { result, output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));

@@ -201,7 +201,8 @@ export function isTestFile(path, languages) {
     return true;
   }
   // Flutter keeps end-to-end tests in integration_test/ and, in older projects, in test_driver/.
-  return ['__tests__', '__mocks__', '__fixtures__', 'testdata', 'cypress', 'e2e', 'integration_test', 'test_driver', 'test', 'tests', 'spec'].some((folder) => folders.includes(folder));
+  // Monorepos often name test folders integration-tests, e2e-tests, unit-tests or unittests (#1198).
+  return ['__tests__', '__mocks__', '__fixtures__', 'testdata', 'cypress', 'e2e', 'e2e-tests', 'integration-tests', 'integration_test', 'test_driver', 'test', 'tests', 'unit-tests', 'unittests', 'spec'].some((folder) => folders.includes(folder));
 }
 
 const FIXTURE_FOLDERS = ['fixtures', '__fixtures__', 'testdata'];

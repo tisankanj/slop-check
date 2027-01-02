@@ -17,12 +17,19 @@ function paint(text, color, useColor) {
   return useColor ? `\x1b[${COLORS[color]}m${text}\x1b[0m` : text;
 }
 
+function cutLabel(label) {
+  // The cut can fall inside an emoji, which is two characters long.
+  return label.length > 240 ? `${label.slice(0, 237).replace(/[\uD800-\uDBFF]$/, '')}...` : label;
+}
+
+// With --path only part of the repository was checked, so the header says which part.
 function describeScope(result) {
+  const where = result.paths?.length ? ` in ${cutLabel(result.paths.join(', ').replace(/\p{Cc}/gu, ' '))}` : '';
   if (result.mode === 'all') {
-    return 'all tracked files';
+    return `all tracked files${where}`;
   }
   if (result.mode === 'staged') {
-    return 'staged changes';
+    return `staged changes${where}`;
   }
   if (result.mode === 'stdin') {
     return 'diff from stdin';
@@ -34,12 +41,12 @@ function describeScope(result) {
     return 'commit message';
   }
   if (result.baseMissing) {
-    return 'uncommitted changes (no base branch found)';
+    return `uncommitted changes${where} (no base branch found)`;
   }
   if (result.range) {
-    return `changes in ${result.range}`;
+    return `changes in ${result.range}${where}`;
   }
-  return result.base ? `changes since ${result.base}` : 'uncommitted changes';
+  return result.base ? `changes since ${result.base}${where}` : `uncommitted changes${where}`;
 }
 
 function findingRow(lineNumber, finding, useColor, width) {
@@ -174,7 +181,8 @@ function scopeLine(result, rowFor) {
   const counts = result.mode === 'commit-msg'
     ? `${result.addedLines} ${lineWord}`
     : `${result.files} ${fileWord}, ${result.addedLines} ${lineWord}`;
-  const scope = rowFor ? escapeLinkText(describeScope(result)) : describeScope(result);
+  // A path can hold `@name` or `#12`, which GitHub reads in plain Markdown.
+  const scope = rowFor ? escapeText(describeScope(result)) : describeScope(result);
   return `slop-check  ${scope}  ${counts}`;
 }
 
@@ -684,9 +692,7 @@ export function checkedInputs({ paths, workingDirectory, config }) {
   const scope = paths.join(', ');
   const extra = details.join(', ');
   const label = scope && extra ? `${scope} (${extra})` : scope || extra;
-  // The cut can fall inside an emoji, which is two characters long.
-  const short = label.length > 240 ? `${label.slice(0, 237).replace(/[\uD800-\uDBFF]$/, '')}...` : label;
-  return `Checked: ${escapeText(short)}`;
+  return `Checked: ${escapeText(cutLabel(label))}`;
 }
 
 function findingLink(linkBase, finding) {
@@ -771,7 +777,9 @@ function renderMarkdown(result, text, options, fence) {
 
 // The PR comment and `--format markdown` keep their character limit. The
 // Action's job summary instead has a byte limit for the whole Markdown report.
-export function formatMarkdown(result, options = {}) {
+export function formatMarkdown(fullResult, options = {}) {
+  // The Action's `Checked:` line already names the paths, so the header leaves them out there.
+  const result = options.checked ? { ...fullResult, paths: [] } : fullResult;
   const fullReport = options.fullReport ?? 'in the text output';
   // Links do not work inside a code block, so a report with links has no fence.
   const rowFor = !options.stats && options.linkBase && result.findings.length > 0
