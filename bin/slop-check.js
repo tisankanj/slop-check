@@ -36,7 +36,7 @@ Options:
   --stdin                  read a unified diff from standard input
   --stdin-filename <path>  check one unsaved file from standard input
   --quiet                  print nothing when there are no findings
-  --stats                  summarize findings by rule and top 10 files (also with --json)
+  --stats                  summarize findings by rule and top 10 files (also with --json or --format markdown)
   --json                   print JSON instead of text
   --badge                  print a README badge for this score
   --format <name>          print a report in gitlab, github, sarif, markdown or junit format
@@ -527,8 +527,8 @@ function main() {
   if (flags.format && (flags.json || flags.badge)) {
     throw new SlopCheckError('use only one of --format, --json and --badge');
   }
-  if (flags.stats && (flags.format || flags.badge)) {
-    throw new SlopCheckError('--stats cannot be combined with --badge or --format');
+  if (flags.stats && (flags.badge || (flags.format && flags.format !== 'markdown'))) {
+    throw new SlopCheckError('--stats cannot be combined with --badge or --format other than markdown');
   }
   if (flags.quiet && (flags.format || flags.json || flags.badge)) {
     throw new SlopCheckError('--quiet cannot be combined with --json, --badge or --format');

@@ -77,8 +77,50 @@ test('--all --stats replaces the details and keeps the score, counts and gates',
   assert.deepEqual(stats.files, [{ file: 'b.js', findings: 1, points: 5 }]);
 });
 
+test('--all --stats --format markdown keeps summary tables and limits', (t) => {
+  const dir = makeDirtyBranch(t);
+  const args = ['--all', '--stats', '--format', 'markdown'];
+  const summary = run(dir, args);
+  assert.equal(summary.code, 0, summary.stderr);
+  assert.match(summary.stdout, /^### Slop score:/);
+  assert.match(summary.stdout, /^Rule +Findings +Files$/m);
+  assert.match(summary.stdout, /^empty-catch +1 +1$/m);
+  assert.match(summary.stdout, /^File +Findings +Points$/m);
+  assert.match(summary.stdout, /^b\.js +1 +5$/m);
+  assert.doesNotMatch(summary.stdout, /^ {2}line 3/m);
+
+  const limited = [...args, '--max-score', '0', '--fail-on', 'high'];
+  const markdown = run(dir, limited);
+  const plain = run(dir, ['--all', '--format', 'markdown', '--max-score', '0', '--fail-on', 'high']);
+  assert.equal(markdown.code, plain.code);
+  assert.equal(markdown.code, 1);
+  assert.equal(markdown.stderr, plain.stderr);
+  assert.equal(run(dir, [...limited, '--exit-zero']).code, 0);
+});
+
+test('--stats Markdown can be written to --output with the text summary on stdout', (t) => {
+  const dir = makeDirtyBranch(t);
+  const output = join(makeTempDir(t, 'slop-check-reports-'), 'stats.md');
+  const args = ['--all', '--stats', '--max-score', '0'];
+  const markdown = run(dir, [...args, '--format', 'markdown']);
+  const text = run(dir, args);
+  const written = run(dir, [...args, '--format', 'markdown', '--output', output]);
+  assert.equal(written.code, 1, written.stderr);
+  assert.equal(written.stdout, text.stdout);
+  assert.equal(written.stderr, text.stderr);
+  assert.equal(readFileSync(output, 'utf8'), markdown.stdout);
+});
+
+test('--stats Markdown keeps the clean report', (t) => {
+  const dir = makeRepo(t);
+  const plain = run(dir, ['--all', '--format', 'markdown']);
+  const summary = run(dir, ['--all', '--stats', '--format', 'markdown']);
+  assert.equal(summary.code, 0, summary.stderr);
+  assert.equal(summary.stdout, plain.stdout);
+});
+
 test('--stats rejects output formats without a stats report', () => {
-  for (const args of [['--badge'], ['--format', 'github']]) {
+  for (const args of [['--badge'], ['--format', 'github'], ['--format', 'gitlab'], ['--format', 'sarif'], ['--format', 'junit']]) {
     const result = run(tmpdir(), ['--stats', ...args]);
     assert.equal(result.code, 2);
     assert.match(result.stderr, /--stats cannot be combined/);
