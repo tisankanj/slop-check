@@ -3004,3 +3004,32 @@ test('--prune-baseline says when it removed nothing because a file was not read 
   assert.match(stderr, /--prune-baseline removed nothing, because some files could not be read/);
   assert.equal(readFileSync(join(dir, 'base.json'), 'utf8'), before);
 });
+
+test('--rule, --skip-rule and --explain hint at the closest rule id (#1185)', (t) => {
+  const dir = makeRepo(t);
+  for (const [args, hint] of [
+    [['--all', '--skip-rule', 'buzzwords'], 'buzzword'],
+    [['--all', '--rule', 'emdash'], 'em-dash'],
+    [['--explain', 'emdash'], 'em-dash'],
+  ]) {
+    const result = run(dir, args);
+    assert.equal(result.code, 2, args.join(' '));
+    assert.match(result.stderr, new RegExp(`^slop-check: unknown rule "${args.at(-1)}"\\. Did you mean "${hint}"\\? Valid rules: .*empty-catch`), args.join(' '));
+  }
+  // A name that is close to no rule gets the list alone, as before.
+  for (const args of [['--all', '--rule', 'nope'], ['--all', '--skip-rule', 'nope'], ['--explain', 'nope']]) {
+    const result = run(dir, args);
+    assert.equal(result.code, 2, args.join(' '));
+    assert.match(result.stderr, /^slop-check: unknown rule "nope"\. Valid rules: /, args.join(' '));
+    assert.doesNotMatch(result.stderr, /Did you mean/, args.join(' '));
+  }
+  // A custom rule id is part of the search.
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ customRules: [{ id: 'no-fixme', pattern: 'FIXME', message: 'FIXME left' }] }));
+  assert.match(run(dir, ['--all', '--rule', 'no-fixmes']).stderr, /^slop-check: unknown rule "no-fixmes"\. Did you mean "no-fixme"\?/);
+  assert.match(run(dir, ['--explain', 'nofixme']).stderr, /^slop-check: unknown rule "nofixme"\. Did you mean "no-fixme"\?/);
+  // The warning for the config has the hint too, and does not change the exit code.
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ rules: { emdash: 'on' } }));
+  const warned = run(dir, ['--all']);
+  assert.equal(warned.code, 0);
+  assert.match(warned.stderr, /slop-check: warning: unknown rule "emdash" in \.slopcheckrc\.json\. Did you mean "em-dash"\?/);
+});
