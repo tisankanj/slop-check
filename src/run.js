@@ -27,7 +27,7 @@ export function tagWarnings(findings, warned) {
   if (warned.size === 0) {
     return findings;
   }
-  return findings.map((finding) => (warned.has(finding.rule) ? attachLineText({ ...finding, level: 'warn' }, finding.lineText) : finding));
+  return findings.map((finding) => (warned.has(finding.rule) ? attachLineText({ ...finding, level: 'warn' }, finding.lineText, finding.hasSecret) : finding));
 }
 
 // The added lines at the top of the file. A hunk further down says nothing about the header.
@@ -533,7 +533,7 @@ export function runCheck(options) {
             file: file.path,
             cell: cell.cell,
             ...(fileWarned.has(finding.rule) && { level: 'warn' }),
-          }, finding.lineText));
+          }, finding.lineText, finding.hasSecret));
         }
       }
       continue;

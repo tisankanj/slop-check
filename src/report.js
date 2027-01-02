@@ -1,6 +1,7 @@
 // Prints a result as text for people or as JSON for scripts.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { messageExcerpt } from './check.js';
 import { ruleSection } from './rule-docs.js';
 import { RULES } from './rules.js';
 import { badgeMarkdown } from './score.js';
@@ -224,7 +225,7 @@ export function formatText(result, options) {
     } else if (options.rowFor) {
       out.push(...linkedFindingLines(result.findings, options.rowFor));
     } else {
-      appendFindings(out, result.findings, useColor);
+      appendFindings(out, result.findings, useColor, options.showSource);
     }
     out.push('');
   }
@@ -267,7 +268,7 @@ function messageLocation(finding, markdown = false) {
   return ` line ${finding.line}: "${markdown ? escapeText(quote) : quote}"`;
 }
 
-function appendFindings(out, findings, useColor) {
+function appendFindings(out, findings, useColor, showSource = false) {
   const width = findings.reduce((size, finding) => Math.max(size, finding.rule.length + 1), RULE_COLUMN);
   const fileFindings = findings.filter((finding) => finding.file);
   fileFindings.sort(byFileThenLine);
@@ -284,6 +285,8 @@ function appendFindings(out, findings, useColor) {
       ? `  cell ${finding.cell}, line ${finding.line}`
       : Number.isInteger(finding.line) ? String(finding.line).padStart(4) : '    ';
     out.push(findingRow(location, finding, useColor, width));
+    const source = showSource && finding.lineText && !finding.hasSecret ? messageExcerpt(finding.lineText, 100) : '';
+    if (source) out.push(`      ${source}`);
   }
 
   let currentCommit = null;

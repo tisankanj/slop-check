@@ -13,6 +13,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - With `scope: all`, the Action warns when a pull request adds entries to the baseline in use, in the log, the comment
   and the job summary. The score and the gates do not change
   ([#1114](https://github.com/tisankanj/slop-check/pull/1114), [@Nitjsefnie](https://github.com/Nitjsefnie)).
+- New option `--show-source` prints the flagged line under each finding in the text report. A line with a
+  `secret-fallback` or `placeholder-value` finding is never printed
+  ([#1121](https://github.com/tisankanj/slop-check/pull/1121), [@Nitjsefnie](https://github.com/Nitjsefnie)).
 - New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
   removes more `it(`, `test(` or `def test_` lines than it adds, so a score can go up. The finding has no
   line number. `--all` stays quiet
