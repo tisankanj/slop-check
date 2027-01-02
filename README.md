@@ -1354,8 +1354,9 @@ Thank you to everyone who has made slop-check better:
 [Manshi Gupta](https://github.com/ui-manshi),
 [Peter Z](https://github.com/Nitjsefnie),
 [Lubai](https://github.com/sunxiuguo),
-[aslanidisdim-art](https://github.com/aslanidisdim-art) and
-[Çiğdem Şehitoğlu](https://github.com/cigdemsehitoglu).
+[aslanidisdim-art](https://github.com/aslanidisdim-art),
+[Çiğdem Şehitoğlu](https://github.com/cigdemsehitoglu) and
+[MANJUNATH J K](https://github.com/manjunath-2007).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.
