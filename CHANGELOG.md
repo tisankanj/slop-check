@@ -81,8 +81,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   ([#1210](https://github.com/tisankanj/slop-check/pull/1210), [@manjunath-2007](https://github.com/manjunath-2007)).
 - `debug-leftover` no longer mistakes PHP class constructors such as `new Dump()` for debug calls
   ([#1212](https://github.com/tisankanj/slop-check/pull/1212), [@lowlevelbtw](https://github.com/lowlevelbtw)).
-
-- `--init`, `--list-rules` and `--explain` now exit `2` for unsupported options, extra arguments or conflicting commands.
+- `--init`, `--list-rules` and `--explain` now exit `2` for unsupported options, extra arguments or conflicting commands
   ([#1214](https://github.com/tisankanj/slop-check/pull/1214), [@rojhaturek](https://github.com/rojhaturek)).
 - A comment that starts with `!` in a `.properties` file is read, so a stub after it is reported and
   `! slop-check-ignore-next-line` works. A `!` inside a value opens no comment, and neither does one in `.env`,
