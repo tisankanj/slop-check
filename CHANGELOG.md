@@ -95,6 +95,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - The Action comment and job summary show the message of a custom rule as it is written, so `<Button>` no longer
   disappears and `@name` notifies nobody. The `Checked:` line no longer notifies anyone either
   ([#1080](https://github.com/tisankanj/slop-check/pull/1080), [@DonFazen](https://github.com/DonFazen)).
+- With an empty filename, `--baseline`, `--update-baseline` and `--prune-baseline` now say which option needs a file
+  ([#1217](https://github.com/tisankanj/slop-check/pull/1217), [@syrah09](https://github.com/syrah09)).
 
 ## [1.12.0] - 2026-12-31
 
