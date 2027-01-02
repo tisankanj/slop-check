@@ -44,18 +44,27 @@ export function baselineGrew(root, file, revision, changed) {
   const link = gitPath(file);
   if (link !== target && changed.has(link)) return true;
   if (!changed.has(target)) return false;
-  // The file and the key decide what an entry hides after a rename, so they count as well as the id.
-  const entriesOf = (text) => JSON.parse(text).findings.map((entry) => JSON.stringify([entry.id ?? entry, entry.file, entry.key]));
-  const left = new Map();
+  const current = readBaseline(path, false);
+  let previous;
   try {
-    for (const entry of entriesOf(git(['show', `${revision}:${target}`], root))) left.set(entry, (left.get(entry) || 0) + 1);
+    previous = parseBaseline(JSON.parse(git(['show', `${revision}:${target}`], root)), target);
   } catch {
-    // No baseline to read there, so every entry is new.
-    left.clear();
+    // No valid baseline to read there, so every entry is new.
+    return current.entries.length > 0;
   }
-  return entriesOf(readFileSync(path, 'utf8')).some((entry) => {
-    const count = left.get(entry) || 0;
-    left.set(entry, count - 1);
+
+  // Version 1 stored only ids. On upgrade, the file and rename key are new even for old findings.
+  const upgrading = previous.version === 1 && current.version === 2;
+  const keyOf = (entry) => upgrading ? entry.id : JSON.stringify([entry.id, entry.file, entry.key]);
+  const left = new Map();
+  for (const entry of previous.entries) {
+    const key = keyOf(entry);
+    left.set(key, (left.get(key) || 0) + 1);
+  }
+  return current.entries.some((entry) => {
+    const key = keyOf(entry);
+    const count = left.get(key) || 0;
+    left.set(key, count - 1);
     return count <= 0;
   });
 }
@@ -79,6 +88,10 @@ function readBaseline(path, updating) {
     }
     throw new SlopCheckError(`Cannot read baseline ${path}: ${error.message}`);
   }
+  return parseBaseline(data, path);
+}
+
+function parseBaseline(data, path) {
   if (data?.version === 1 && Object.keys(data).length === 2 && Array.isArray(data.findings)
       && data.findings.every((id) => typeof id === 'string' && HEX64.test(id))) {
     return { version: 1, entries: data.findings.map((id) => ({ id })) };
