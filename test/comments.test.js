@@ -1380,3 +1380,29 @@ test('HTML in template strings opens no JSX element, so the comment after it is 
     assert.deepEqual(findings.map((finding) => finding.line), [2, 4, 5], extension);
   }
 });
+
+test('reads a ! comment at the start of a line in a .properties file (#1209)', () => {
+  assert.equal(getComment('! ... existing code ...', 'hash', 'properties'), '... existing code ...');
+  assert.equal(getComment('  !TODO: implement', 'hash', 'properties'), 'TODO: implement');
+  assert.equal(getComment('!! banner', 'hash', 'properties'), 'banner');
+  assert.equal(getComment('# ... existing code ...', 'hash', 'properties'), '... existing code ...');
+  // Inside a value a `!` is text, also after a space, where a `#` would open a comment.
+  for (const line of ['password=Hello!', 'greeting=Wow ! great', 'note = ! not a comment']) {
+    assert.equal(getComment(line, 'hash', 'properties'), null, line);
+  }
+  for (const extension of ['env', 'ini', 'cfg', 'conf']) {
+    assert.equal(getComment('! ... existing code ...', 'hash', extension), null, extension);
+  }
+
+  const flagged = (path, texts) => {
+    const lines = texts.map((text, index) => ({ number: index + 1, text }));
+    return checkFile({ path, lines }, new Set(['placeholder-code', 'placeholder-value'])).map((finding) => finding.line);
+  };
+  assert.deepEqual(flagged('app.properties', ['! ... existing code ...', '# ... existing code ...']), [1, 2]);
+  assert.deepEqual(flagged('app.properties', ['key = YOUR_API_KEY']), [1]);
+  for (const marker of ['! slop-check-ignore-next-line', '!slop-check-ignore-file', '!! slop-check-ignore-start placeholder-value']) {
+    assert.deepEqual(flagged('app.properties', [marker, 'key = YOUR_API_KEY']), [], marker);
+  }
+  // A `!` in the middle of a line is no opener for a marker.
+  assert.deepEqual(flagged('app.properties', ['greeting=Wow ! slop-check-ignore-next-line', 'key = YOUR_API_KEY']), [2]);
+});

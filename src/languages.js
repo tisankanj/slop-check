@@ -205,7 +205,7 @@ export function isTestFile(path, languages) {
 }
 
 const FIXTURE_FOLDERS = ['fixtures', '__fixtures__', 'testdata'];
-const EXAMPLE_FOLDERS = ['example', 'examples', 'sample', 'samples', 'demo', 'demos', 'fixtures'];
+const EXAMPLE_FOLDERS = ['example', 'examples', '_example', '_examples', '__examples__', 'sample', 'samples', 'demo', 'demos', 'fixtures'];
 
 export function isFixtureFile(path) {
   const folders = path.toLowerCase().split('/').slice(0, -1);

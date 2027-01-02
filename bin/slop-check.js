@@ -356,15 +356,18 @@ function main() {
   if (flags['print-config'] !== undefined) {
     return printConfig(flags, positionals, flags.config === undefined ? null : loadNamedConfig(flags.config, process.cwd(), '--config'));
   }
-  const runsNoCheck = flags.init || flags['list-rules'] || flags.explain !== undefined;
-  if (flags.rule && runsNoCheck) {
-    throw new SlopCheckError('--rule only works with a check, not with --init, --list-rules or --explain');
-  }
-  if (flags['skip-rule'] && runsNoCheck) {
-    throw new SlopCheckError('--skip-rule only works with a check, not with --init, --list-rules or --explain');
-  }
-  if (flags.output !== undefined && runsNoCheck) {
-    throw new SlopCheckError('--output only works with a check, not with --init, --list-rules or --explain');
+  const command = ['init', 'list-rules', 'explain'].find((name) => flags[name] !== undefined);
+  if (command) {
+    const allowed = [command, 'no-color', 'strict-config'];
+    if (command !== 'init') allowed.push('config');
+    if (command === 'list-rules') allowed.push('json');
+    const other = Object.keys(flags).find((name) => !allowed.includes(name));
+    if (['rule', 'skip-rule', 'output'].includes(other)) {
+      throw new SlopCheckError(`--${other} only works with a check, not with --init, --list-rules or --explain`);
+    }
+    if (other !== undefined || positionals.length > 0) {
+      throw new SlopCheckError(`--${command} cannot be used with ${other === undefined ? 'a base' : `--${other}`}`);
+    }
   }
   // The report is written last, so it would replace the baseline this run reads or saves.
   const baselineFile = flags.baseline ?? flags['update-baseline'] ?? flags['prune-baseline'];
@@ -372,9 +375,6 @@ function main() {
     throw new SlopCheckError('--output and the baseline must be two different files');
   }
   if (flags.init) {
-    if (flags.config !== undefined) {
-      throw new SlopCheckError('--init cannot be used with --config');
-    }
     process.stdout.write(initConfig());
     return 0;
   }
@@ -670,7 +670,8 @@ function main() {
 
   const options = {
     maxScore, maxFindings, maxWarnings, failOn, passed,
-    scoreLimitHit, counted, warningCount, findingsLimitHit, warningsLimitHit, failOnHit, stats: flags.stats, showSource: flags['show-source'],
+    scoreLimitHit, counted, warningCount, findingsLimitHit, warningsLimitHit, failOnHit, unusedIgnoresHit,
+    stats: flags.stats, showSource: flags['show-source'],
   };
   if (flags.output !== undefined) {
     writeReport(flags.output, selectedReport(result, flags, options));

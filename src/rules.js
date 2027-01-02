@@ -643,6 +643,10 @@ function textAfterMultilineString(text, extension) {
 }
 
 const POWERSHELL_DEBUGGER = /(?:^|[;|{])\s*(?:Wait-Debugger|Set-PSBreakpoint)(?=\s|[;|}]|$)/i;
+// PHP class names are case-insensitive. A name after `new` (including a
+// namespace) is a constructor, not a debug function. Capture the function name
+// so the same-name wrapper check can still distinguish it (#31).
+const PHP_DEBUG_CALL = /(?<!\bfunction\s+)(?<!\bnew\s+\\?(?:[\w\x80-\uffff]+\\)*)(?<![\w$>:])\b(var_dump|dd|dump)\s*\(/gi;
 const DEBUG_BY_EXTENSION = {
   cs: /\bDebugger\.(?:Break|Launch)\s*\(\s*\)/,
   go: /\bruntime\.Breakpoint\s*\(\s*\)/,
@@ -655,12 +659,8 @@ const DEBUG_BY_EXTENSION = {
   rs: /\bdbg!\s*[(\[{]/,
   // `binding.break(do: 'info')` runs a debugger command there.
   rb: /(?:^|[;\s])(?:(?:binding\.(?:pry|irb|break|b)|byebug)(?=\s*(?:$|;|#|if\b|unless\b))|binding\.(?:break|b)\()/,
-  php: /(?<!\bfunction\s+)(?<![\w$>:])\b(?:var_dump|dd|dump)\s*\(/i,
+  php: new RegExp(PHP_DEBUG_CALL.source, 'i'),
 };
-
-// Each PHP debug call on a line, with its name, to tell a call covered by a same-name
-// wrapper from one that is not (#31).
-const PHP_DEBUG_CALL = /(?<!\bfunction\s+)(?<![\w$>:])\b(var_dump|dd|dump)\s*\(/gi;
 
 // `any` before a plain word is prose ("any other day"), unless that word can follow a type.
 const TYPESCRIPT_ESCAPES = [
@@ -2407,7 +2407,7 @@ export const RULES = [
         return false;
       }
       const code = extension === 'php'
-        ? maskStrings(ctx.text).split(marker)[0]
+        ? maskStrings(ctx.text).replace(/\/\*[\s\S]*?(?:\*\/|$)/g, (comment) => ' '.repeat(comment.length)).split(marker)[0]
         : withoutStrings(ctx.text).split(marker)[0];
       const source = ['cs', 'go', 'dart'].includes(extension)
         ? code.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, ' ')

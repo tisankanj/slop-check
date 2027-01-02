@@ -207,6 +207,38 @@ test('--show-source writes no control character and no workflow command of a lin
   assert.doesNotMatch(stdout, /\x1b|\x07|\u202e|::error|##\[/);
 });
 
+test('--init, --list-rules and --explain reject extra options and bases', (t) => {
+  const dir = makeRepo(t);
+  for (const [args, extra] of [
+    [['--init', '--max-score', '10', '--fail-on', 'low', 'main'], '--max-score'],
+    [['--list-rules', '--all', '--max-score', 'abc'], '--all'],
+    [['--explain', 'em-dash', '--staged', '--format', 'nonsense'], '--staged'],
+    [['--init', '--json'], '--json'],
+    [['--explain', 'em-dash', '--json'], '--json'],
+    [['--init', '--list-rules'], '--list-rules'],
+    [['--init', '--explain', 'em-dash'], '--explain'],
+    [['--list-rules', '--explain', 'em-dash'], '--explain'],
+    [['--init', 'main'], 'a base'],
+    [['--list-rules', 'main'], 'a base'],
+    [['--explain', 'em-dash', 'main'], 'a base'],
+  ]) {
+    const { code, stdout, stderr } = run(dir, args);
+    assert.equal(code, 2, args.join(' '));
+    assert.equal(stdout, '');
+    assert.equal(stderr.trim(), `slop-check: ${args[0]} cannot be used with ${extra}`);
+  }
+  assert.ok(!existsSync(join(dir, '.slopcheckrc.json')));
+});
+
+test('commands that run no check accept their own options', (t) => {
+  const dir = makeRepo(t);
+  const common = ['--no-color', '--strict-config'];
+  assert.equal(run(dir, ['--init', ...common]).code, 0);
+  const config = ['--config', '.slopcheckrc.json', ...common];
+  assert.equal(run(dir, ['--list-rules', '--json', ...config]).code, 0);
+  assert.equal(run(dir, ['--explain', 'em-dash', ...config]).code, 0);
+});
+
 test('--list-rules lists every rule with weight and status', () => {
   const { stdout } = run(tmpdir(), ['--list-rules']);
   const rows = stdout.trim().split('\n');
@@ -1531,6 +1563,37 @@ test('--path keeps only the files under that folder', (t) => {
   assert.equal(spawnSync(process.execPath, [BIN, '--help'], { encoding: 'utf8' }).stdout.includes('--path <path>'), true);
 });
 
+test('an absolute --path through a symlink selects the same files as a relative path (#1122)', (t) => {
+  const repo = makeRepo(t);
+  const link = join(makeTempDir(t, 'slop-check-link-'), 'checkout');
+  symlinkSync(repo, link, process.platform === 'win32' ? 'junction' : 'dir');
+  mkdirSync(join(repo, 'packages/api/src'), { recursive: true });
+  commitFile(repo, 'packages/api/src/a.js', 'debugger;\n');
+  commitFile(repo, 'packages/api/other.js', 'debugger;\n');
+  const scan = (path) => run(repo, ['--all', '--json', '--max-score', '0', '--path', path]);
+  const expected = scan('packages/api/src');
+  assert.equal(expected.code, 1);
+  assert.deepEqual(JSON.parse(expected.stdout).findings.map((f) => f.file), ['packages/api/src/a.js']);
+  for (const path of ['packages/api/src', 'packages/*/src', 'packages/api/src/?.js']) {
+    assert.deepEqual(scan(join(link, path)), expected, path);
+  }
+});
+
+test('--path keeps the name of a symlink inside the repository (#1122)', (t) => {
+  const repo = makeRepo(t);
+  const link = join(makeTempDir(t, 'slop-check-link-'), 'checkout');
+  symlinkSync(repo, link, process.platform === 'win32' ? 'junction' : 'dir');
+  mkdirSync(join(repo, 'real'));
+  commitFile(repo, 'real/a.js', 'debugger;\n');
+  symlinkSync(join(repo, 'real'), join(repo, 'alias'), process.platform === 'win32' ? 'junction' : 'dir');
+  const diff = '--- /dev/null\n+++ b/alias/b.js\n@@ -0,0 +1 @@\n+debugger;\n';
+  for (const path of ['alias', join(repo, 'alias'), join(link, 'alias')]) {
+    const fromDiff = run(repo, ['--stdin', '--json', '--path', path], {}, diff);
+    assert.deepEqual(JSON.parse(fromDiff.stdout).findings.map((f) => f.file), ['alias/b.js'], path);
+    assert.deepEqual(JSON.parse(run(repo, ['--all', '--json', '--path', path]).stdout).findings, [], path);
+  }
+});
+
 test('--path . at the repository root keeps every file', (t) => {
   const repo = makeRepo(t);
   mkdirSync(join(repo, 'packages/api'), { recursive: true });
@@ -2320,6 +2383,23 @@ test('--report-unused-ignores needs --all (#386)', (t) => {
     assert.equal(code, 2);
     assert.match(stderr, /--report-unused-ignores only works with --all/);
   }
+});
+
+test('Markdown names unused ignores only when they fail the run (#1154)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'a.js', 'save(); // slop-check-ignore\n');
+  const markdown = (...args) => run(dir, ['--all', '--format', 'markdown', ...args]);
+
+  const report = markdown('--report-unused-ignores');
+  assert.equal(report.code, 0);
+  assert.doesNotMatch(report.stdout, /^Failed /m);
+  const failed = markdown('--fail-on-unused-ignores');
+  assert.equal(failed.code, 1);
+  assert.match(failed.stdout, /^Failed `fail-on-unused-ignores`\.$/m);
+
+  commitFile(dir, 'b.js', 'debugger;\n');
+  const both = markdown('--fail-on-unused-ignores', '--max-score', '0');
+  assert.match(both.stdout, /^Failed `max-score 0` and `fail-on-unused-ignores`\.$/m);
 });
 
 test('--fail-on-unused-ignores turns on the report and exits 1 when unused markers exist (#974)', (t) => {

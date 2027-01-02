@@ -76,6 +76,17 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - With `stats: true`, the Action no longer says that the job summary lists the findings left out of the annotations.
   It now points to `stats: false`
   ([#1208](https://github.com/tisankanj/slop-check/pull/1208), [@cigdemsehitoglu](https://github.com/cigdemsehitoglu)).
+- An absolute `--path` or Node API `paths` entry through a symlink to the checkout now selects the same files
+  as the corresponding relative path
+  ([#1210](https://github.com/tisankanj/slop-check/pull/1210), [@manjunath-2007](https://github.com/manjunath-2007)).
+- `debug-leftover` no longer mistakes PHP class constructors such as `new Dump()` for debug calls
+  ([#1212](https://github.com/tisankanj/slop-check/pull/1212), [@lowlevelbtw](https://github.com/lowlevelbtw)).
+- `--init`, `--list-rules` and `--explain` now exit `2` for unsupported options, extra arguments or conflicting commands
+  ([#1214](https://github.com/tisankanj/slop-check/pull/1214), [@rojhaturek](https://github.com/rojhaturek)).
+- A comment that starts with `!` in a `.properties` file is read, so a stub after it is reported and
+  `! slop-check-ignore-next-line` works. A `!` inside a value opens no comment, and neither does one in `.env`,
+  `.ini`, `.cfg` or `.conf`, so a score can go up
+  ([#1216](https://github.com/tisankanj/slop-check/pull/1216), [@brishabkc24](https://github.com/brishabkc24)).
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer
@@ -95,6 +106,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - The Action comment and job summary show the message of a custom rule as it is written, so `<Button>` no longer
   disappears and `@name` notifies nobody. The `Checked:` line no longer notifies anyone either
   ([#1080](https://github.com/tisankanj/slop-check/pull/1080), [@DonFazen](https://github.com/DonFazen)).
+- `placeholder-value` skips `_example`, `_examples` and `__examples__` folders to avoid false positive findings
+  ([#1211](https://github.com/tisankanj/slop-check/pull/1211), [@Kswami3](https://github.com/Kswami3)).
+- Markdown reports now list `fail-on-unused-ignores` alongside the other failed limits when unused markers fail a run
+  ([#1213](https://github.com/tisankanj/slop-check/pull/1213), [@manjunath-2007](https://github.com/manjunath-2007)).
 
 ## [1.12.0] - 2026-12-31
 

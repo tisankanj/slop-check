@@ -1,7 +1,7 @@
 // The whole check in one call. The CLI and the GitHub Action both start here.
 
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { openBaseline, openRepoBaseline } from './baseline.js';
 import { attachLineText, checkCommit, checkFile, findUnusedIgnores, ignoredRulesForFile, knownIdsFor, markerContext, MAX_LINE_LENGTH } from './check.js';
 import { tracksMultilineStrings } from './comments.js';
@@ -218,35 +218,58 @@ function physicalPath(path) {
   }
 }
 
-// `--path` values are read from the folder the command runs in. Scopes and file names are both
-// made absolute, so `--path ..` covers the checkout and a `*` in an ancestor folder, such as
-// `--path '../*/src'`, can match it. A value keeps the file it names and every file in the
-// folder it names. `*` and `**` work as in `ignore`, through the same matcher.
+// A glob or a deleted file cannot be resolved as a whole. Keep that suffix and resolve
+// the existing prefix so a symlink to the checkout has the same spelling as Git's root.
+function physicalPrefix(path, prefix = path) {
+  while (!existsSync(prefix) && dirname(prefix) !== prefix) {
+    prefix = dirname(prefix);
+  }
+  return join(physicalPath(prefix), path.slice(prefix.length));
+}
+
+// Git gives the real folder of a checkout that is reached through a symlink. Inside the checkout nothing is
+// resolved, because Git lists a symlink there under its own name.
+function pathInCheckout(path, root) {
+  if (path === root || path.startsWith(root + sep)) return path;
+  let checkout = null;
+  for (let folder = path; dirname(folder) !== folder; folder = dirname(folder)) {
+    if (physicalPath(folder) === root) checkout = folder;
+  }
+  return checkout === null ? null : join(root, path.slice(checkout.length));
+}
+
 // The path from the repository root, so `ignore` and `overrides` match an absolute name, `./a.js` and a
 // name typed in a subfolder. The file may not exist yet, so its folder is what gets resolved.
 export function repoPathOf(name, root, cwd, flag) {
   const target = resolve(physicalPath(cwd), name);
-  let folder = dirname(target);
-  const missing = [];
-  while (!existsSync(folder) && dirname(folder) !== folder) {
-    missing.unshift(basename(folder));
-    folder = dirname(folder);
-  }
-  const path = relative(physicalPath(root), join(physicalPath(folder), ...missing, basename(target)));
+  const path = relative(physicalPath(root), physicalPrefix(target, dirname(target)));
   if (path === '' || path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)) {
     throw new SlopCheckError(`${flag} "${name}" must be a file inside the repository`);
   }
   return path.split(sep).join('/');
 }
 
+// `--path` values are read from the folder the command runs in. Scopes and file names are both
+// made absolute, so `--path ..` covers the checkout and a `*` in an ancestor folder, such as
+// `--path '../*/src'`, can match it. A value keeps the file it names and every file in the
+// folder it names. `*` and `**` work as in `ignore`, through the same matcher.
 export function makePathFilter(root, cwd, paths = []) {
   if (paths.length === 0) return () => true;
   const base = resolve(physicalPath(root));
-  const patterns = paths.map((value) => resolve(physicalPath(cwd), value).split(sep).join('/'));
+  const folder = physicalPath(cwd);
+  const patterns = paths.map((value) => {
+    const path = resolve(folder, value);
+    const inside = pathInCheckout(path, base);
+    if (inside !== null) return inside.split(sep).join('/');
+    const wildcard = path.search(/[*?]/);
+    const prefix = wildcard === -1 ? path : dirname(path.slice(0, wildcard + 1));
+    return physicalPrefix(path, prefix).split(sep).join('/');
+  });
   // The root of a drive on Windows is `C:/`.
   if (patterns.some((pattern) => /^(?:[A-Za-z]:)?\/$/.test(pattern))) return () => true;
   return (path) => {
-    const target = (isAbsolute(path) ? resolve(path) : join(base, path)).split(sep).join('/');
+    const file = resolve(base, path);
+    const target = (pathInCheckout(file, base) ?? physicalPrefix(file)).split(sep).join('/');
     return patterns.some((pattern) => globMatches(pattern, target) || globMatches(`${pattern}/**`, target));
   };
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as api from '@tisankan/slop-check';
@@ -81,6 +81,18 @@ test('check() rejects an empty path without changing an empty list or a folder (
   const app = check({ ...options, paths: ['app'] });
   assert.equal(app.files, 1);
   assert.deepEqual(app.findings, all.findings);
+});
+
+test('check() matches paths through a symlink even when a diff names a missing folder (#1122)', (t) => {
+  const cwd = makeRepo(t);
+  const link = join(makeTempDir(t, 'slop-check-link-'), 'checkout');
+  symlinkSync(cwd, link, process.platform === 'win32' ? 'junction' : 'dir');
+  for (const [scope, source] of [[link, cwd], [cwd, link]]) {
+    const file = join(source, 'gone', 'src', 'a.js');
+    const diffText = `--- /dev/null\n+++ ${file}\n@@ -0,0 +1 @@\n+debugger;\n`;
+    const result = check({ cwd, mode: 'stdin', diffText, paths: [join(scope, 'gone', 'src')] });
+    assert.deepEqual(result.findings.map((f) => f.file), [file]);
+  }
 });
 
 test('check() reads the limits and the warnings of the config (#387)', (t) => {
