@@ -7,6 +7,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- New rule `truncation-notice` (high weight, on by default) flags a line that is only the notice of a tool that left
+  lines out, such as `[... 120 lines omitted ...]`, `… +123 lines` or `[truncated]`, so a score can go up
+  ([#1225](https://github.com/tisankanj/slop-check/pull/1225), [@Nitjsefnie](https://github.com/Nitjsefnie)).
 - New option `--hook claude` runs slop-check as a Claude Code hook without a wrapper script: over a limit it exits `2`
   with the report on stderr, a usage, config or git error exits `1`, and a turn is refused only once
   ([#1222](https://github.com/tisankanj/slop-check/pull/1222), [@Nitjsefnie](https://github.com/Nitjsefnie)).
@@ -14,6 +17,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   and its findings get that weight in the score, the gates and every report. An override of `removed-test` now also wins
   over `"warn"` in the top-level `rules`
   ([#1223](https://github.com/tisankanj/slop-check/pull/1223), [@Nitjsefnie](https://github.com/Nitjsefnie)).
+- A misspelled rule id gets a hint, such as `Did you mean "em-dash"?`, in the config warning and in the errors of
+  `--rule`, `--skip-rule` and `--explain`. Custom rule ids are part of the search, and exit codes do not change
+  ([#1227](https://github.com/tisankanj/slop-check/pull/1227), [@brishabkc24](https://github.com/brishabkc24)).
 - `secret-fallback` checks PHP: `env('JWT_SECRET', 'x')`, `getenv('DB_PASSWORD') ?: 'x'`, `$_ENV['API_TOKEN'] ?? 'x'` and
   `$_SERVER['API_TOKEN'] ?? 'x'`, so a score can go up
   ([#1103](https://github.com/tisankanj/slop-check/pull/1103), [@DonFazen](https://github.com/DonFazen)).
@@ -90,6 +96,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   `changes since origin/main in packages/api`, in text and Markdown. They start at the repository root. The
   Action comment keeps them in its `Checked:` line only
   ([#1224](https://github.com/tisankanj/slop-check/pull/1224), [@brishabkc24](https://github.com/brishabkc24)).
+- The GitHub Actions annotations example now checks out the base branch and its history before running the CLI.
+  ([#1228](https://github.com/tisankanj/slop-check/pull/1228), [@Pawpawcodes](https://github.com/Pawpawcodes)).
 - With `stats: true`, the Action no longer says that the job summary lists the findings left out of the annotations.
   It now points to `stats: false`
   ([#1208](https://github.com/tisankanj/slop-check/pull/1208), [@cigdemsehitoglu](https://github.com/cigdemsehitoglu)).

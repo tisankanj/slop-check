@@ -2,7 +2,7 @@
 import { constants, lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { allRules, CONFIG_FILE, enabledRules, filterRules, findingSettings, loadConfig, loadConfigIfInRepo, loadNamedConfig, suggestKey, warnIgnoredSubfolderConfigs, warnRules } from '../src/config.js';
+import { allRules, CONFIG_FILE, enabledRules, filterRules, findingSettings, loadConfig, loadConfigIfInRepo, loadNamedConfig, ruleHint, suggestKey, warnIgnoredSubfolderConfigs, warnRules } from '../src/config.js';
 import { commitExists, findRepoRoot, parseRange, SlopCheckError } from '../src/git.js';
 import { checkLimits, parseFailOn, requireMaxCount, requireMaxScore } from '../src/limits.js';
 import { describeFile } from '../src/print-config.js';
@@ -196,8 +196,8 @@ function explainRule(ruleId, config) {
   }
   const custom = config.customRules?.find((item) => item.id === ruleId);
   if (!custom) {
-    const validIds = allRules(config).map((item) => item.id).join(', ');
-    throw new SlopCheckError(`unknown rule "${ruleId}". Valid rules: ${validIds}`);
+    const validIds = allRules(config).map((item) => item.id);
+    throw new SlopCheckError(`unknown rule "${ruleId}".${ruleHint(ruleId, validIds)} Valid rules: ${validIds.join(', ')}`);
   }
   const definition = config.parts.findLast((part) => part.customRules?.some((item) => item.id === ruleId));
   return [

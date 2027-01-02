@@ -248,6 +248,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `focused-test` | high | Focused JavaScript and TypeScript tests (`it.only()`, `fit()`), RSpec examples and groups (`:focus`, `fdescribe`), and Ginkgo calls (`FIt`, `FDescribe`) |
 | `placeholder-code` | high | `// ... existing code ...`, `// code unchanged`, `// TODO: implement`, Kotlin `TODO()`, Rust `todo!()` and C# `throw new NotImplementedException()` outside test files |
 | `edit-marker` | high | `<<<<<<< SEARCH`, `>>>>>>> REPLACE`, `*** Begin Patch`, `*** Update File: ` |
+| `truncation-notice` | high | `[... 120 lines omitted ...]`, `… +123 lines`, `[truncated]`, `[output truncated]` or `<truncated>` on a line of its own |
 | `source-code-fence` | high | Markdown backtick or tilde fence on the first or last non-blank line of a code file |
 | `chat-citation` | high | `:contentReference[oaicite:2]`, `【4†source】`, `turn0search3`, `[cite: 2, 3]` outside inline code and Markdown fences |
 | `chat-tracking-link` | high | Links carrying `?utm_source=chatgpt.com`, `openai`, `copilot.com` or `perplexity` outside inline code and Markdown fences |
@@ -942,7 +943,8 @@ Needs v1.10.0 or later.
 `--skip-rule <id>` turns off that rule for this run, even when `.slopcheckrc.json` or `overrides` turns it on. Repeat
 it to skip more than one. An unknown rule id exits `2`, and so does `--skip-rule` with `--update-baseline`,
 `--report-unused-ignores`, `--fail-on-unused-ignores`, `--list-rules`, `--explain` or `--init`. Naming the same rule
-in `--rule` and `--skip-rule` also exits `2`. Needs v1.12.0 or later.
+in `--rule` and `--skip-rule` also exits `2`. Needs v1.12.0 or later. When an unknown rule id is close to a real
+one, the error and the config warning add a hint, such as `Did you mean "em-dash"?`.
 
 `--print-config <path>` answers why a file is or is not checked. It prints the first reason that leaves the
 file out, such as the `ignore` pattern and the config file it is in, or every rule with its setting and the part
@@ -1050,8 +1052,26 @@ call blocks until the check is done. Other files in the package are internal and
 in a step of its own:
 
 ```yaml
-- run: npx @tisankan/slop-check origin/main --format github --fail-on high
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  annotations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: npx @tisankan/slop-check "origin/$BASE_REF" --format github --fail-on high
+        env:
+          BASE_REF: ${{ github.base_ref }}
 ```
+
+The default checkout fetches just one commit. Fetch the full history so Git can
+find the merge base. If a pull request targets `release`, this compares against
+`origin/release` instead of assuming the target is `main`.
 
 High findings are errors, medium ones warnings and low ones notices. GitHub shows only a few per step, so it prints
 at most 8 high, 10 medium and 10 low ones, and one line says how many were left out. Findings in commit messages and
@@ -1375,8 +1395,9 @@ Thank you to everyone who has made slop-check better:
 [Khushal](https://github.com/Kswami3),
 [RITVIK](https://github.com/lowlevelbtw),
 [Rojhat Ürek](https://github.com/rojhaturek),
-[Brishab KC](https://github.com/brishabkc24) and
-[Syrah](https://github.com/syrah09).
+[Brishab KC](https://github.com/brishabkc24),
+[Syrah](https://github.com/syrah09) and
+[Satakshi Roy](https://github.com/Pawpawcodes).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.
