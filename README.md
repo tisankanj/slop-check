@@ -1051,8 +1051,26 @@ call blocks until the check is done. Other files in the package are internal and
 in a step of its own:
 
 ```yaml
-- run: npx @tisankan/slop-check origin/main --format github --fail-on high
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  annotations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: npx @tisankan/slop-check "origin/$BASE_REF" --format github --fail-on high
+        env:
+          BASE_REF: ${{ github.base_ref }}
 ```
+
+The default checkout fetches just one commit. Fetch the full history so Git can
+find the merge base. If a pull request targets `release`, this compares against
+`origin/release` instead of assuming the target is `main`.
 
 High findings are errors, medium ones warnings and low ones notices. GitHub shows only a few per step, so it prints
 at most 8 high, 10 medium and 10 low ones, and one line says how many were left out. Findings in commit messages and
