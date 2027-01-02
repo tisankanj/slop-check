@@ -21,6 +21,24 @@ test('C and C++ digit separators leave the following comment visible', () => {
   }
 });
 
+test('Objective-C and Objective-C++ digit separators leave the following comment visible', () => {
+  for (const extension of ['m', 'mm']) {
+    for (const number of ["1'000", "0xFF'FF", "0b1010'1010", "1'000'000", "0xAB'CD'EF"]) {
+      assert.equal(getComment(`int n = ${number}; // count`, 'slash', extension), 'count', `${extension}: ${number}`);
+    }
+  }
+});
+
+test('Objective-C and Objective-C++ literals still hide comment markers', () => {
+  for (const extension of ['m', 'mm']) {
+    for (const literal of ["'/'", String.raw`'\''`, "'//'", `@"1'000 // hidden"`]) {
+      assert.equal(getComment(`value = ${literal}; // actual`, 'slash', extension), 'actual', literal);
+      assert.equal(getComment(`value = ${literal};`, 'slash', extension), null, literal);
+    }
+  }
+  assert.equal(getComment("const text = '1// hidden'; // actual", 'slash', 'js'), 'actual');
+});
+
 test('C++ character literals still hide comment markers', () => {
   for (const literal of ["u8'a'", "L'x'", "'/'", String.raw`'\''`, "'//'"]) {
     assert.equal(getComment(`auto ch = ${literal}; // character`, 'slash', 'cpp'), 'character', literal);

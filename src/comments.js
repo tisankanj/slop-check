@@ -142,7 +142,7 @@ const CHAR_LITERAL = /^'(?:\\[^']+|[^\\'])'/u;
 function isQuoteInName(text, index) {
   return /\w/.test(text[index - 1] || '') || !CHAR_LITERAL.test(text.slice(index, index + 12));
 }
-const C_FAMILY_EXTENSIONS = new Set(['c', 'h', 'cc', 'cpp', 'cxx', 'hh', 'hpp', 'hxx']);
+const C_FAMILY_EXTENSIONS = new Set(['c', 'h', 'cc', 'cpp', 'cxx', 'hh', 'hpp', 'hxx', 'm', 'mm']);
 
 // In 0xAB'CD'EF each group belongs to the same number. A prefix like u8 in u8'a' does not.
 function isDigitSeparator(text, index, previous) {
