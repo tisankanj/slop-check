@@ -846,7 +846,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --stdin-filename <path>  check one unsaved file from standard input
   --quiet                  print nothing when there are no findings
   --show-source            print the flagged line under each finding, but no line with a secret
-  --stats                  summarize findings by rule and top 10 files (also with --json)
+  --stats                  summarize findings by rule and top 10 files (also with --json or --format markdown)
   --json                   print JSON instead of text
   --badge                  print a README badge for this score
   --format <name>          print a report in gitlab, github, sarif, markdown or junit format
@@ -964,8 +964,10 @@ or path order.
 The score, severity counts, exit codes and clean report stay the same. With `--stats --json`, you get the
 full `findings` list plus `stats.rules` (each with `rule`, `findings`, `files`) and `stats.files` (each with
 `file`, `findings`, `points`). A rule set to `"warn"` also has `warnings`, and the table shows the count after
-its name. Both arrays are empty on a clean run. Use `--stats` with text or JSON only.
-Needs v1.10.0 or later.
+its name. Both arrays are empty on a clean run. Use `--stats --format markdown` for the same short report in a
+merge request comment, or add `--output report.md` to save it while printing the text summary. Other formats
+and `--badge` do not support `--stats`.
+Text and JSON need v1.10.0 or later; Markdown needs v1.13.0 or later.
 
 `--fail-on <level>` (or `failOn` in the config) fails the run when any finding
 is at or above `high`, `medium` or `low`, whatever the score. A large pull
