@@ -754,7 +754,7 @@ same name). Run slop-check when the turn stops:
         "hooks": [
           {
             "type": "command",
-            "command": "npx --yes @tisankan/slop-check --max-score 30"
+            "command": "npx --yes @tisankan/slop-check --hook claude --max-score 30"
           }
         ]
       }
@@ -763,14 +763,20 @@ same name). Run slop-check when the turn stops:
 }
 ```
 
-The output lands in the transcript next to the turn that caused it. A score
-over 30 makes the command exit 1. Whether exit 1 blocks a turn is the agent's
-own rule, so read your agent's hook docs.
+`--hook claude` reads the hook's JSON on stdin and uses the exit codes Claude Code expects. It needs v1.13.0 or later:
 
-An agent that feeds hook failures back to the model wants exit code 2 for a
-blocked turn, and a plain exit 1 for a run you want to see but not block. A
-short wrapper gives it both, and works for any agent that reads hooks as
-commands with an exit code:
+- `0`: every limit holds, or there was nothing to check. The turn ends.
+- `2`: a limit failed. The report goes to stderr, so the model reads the findings and the turn goes on.
+- `1`: a usage error, a git error, a broken `.slopcheckrc.json`, or a folder that is not in a git repository. The
+  problem is shown, but the turn is not blocked.
+
+A turn is refused only once: when the JSON has `"stop_hook_active": true`, the command exits `0` without a check, because
+Claude Code sets that on the turn it started after a refusal. Without `--max-score`, `--max-findings`, `--max-warnings`,
+`--fail-on` or a limit in the config, no turn is refused. `--hook` does not work with `--stdin`, `--stdin-filename`,
+`--commit-msg` or `--pre-push`.
+
+Another agent that reads hooks as commands with an exit code, or an older version of slop-check, can use a short wrapper
+that does the same:
 
 ```sh
 #!/bin/sh
@@ -856,6 +862,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --max-warnings <n>       exit 1 if there are more than n warnings
   --fail-on <level>        exit 1 if a finding is at or above high, medium or low
   --exit-zero              report failed limits but exit 0
+  --hook claude            run as a Claude Code hook: over a limit, exit 2 with the report on stderr
   --config <file>          read this config file, not .slopcheckrc.json in the root
   --strict-config          exit 2 when the config has any warning
   --ignore <glob>          skip paths matching glob (repeatable)
@@ -979,7 +986,7 @@ A range such as `main..feat` works without checking out `feat`. `main...feat` me
 the markers in them and `.gitattributes` (with Git 2.41 or later) are read from `feat`, but the config file is read from
 the working tree.
 
-Exit codes: `0` done, `1` score above `--max-score`, more findings than `--max-findings`, more warnings than `--max-warnings`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file.
+Exit codes: `0` done, `1` score above `--max-score`, more findings than `--max-findings`, more warnings than `--max-warnings`, a finding at or above `--fail-on`, or an unused ignore marker with `--fail-on-unused-ignores`, `2` usage, git error, or a broken config file. `--hook claude` swaps `1` and `2`.
 Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows which
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 
@@ -1355,12 +1362,8 @@ Thank you to everyone who has made slop-check better:
 [Peter Z](https://github.com/Nitjsefnie),
 [Lubai](https://github.com/sunxiuguo),
 [aslanidisdim-art](https://github.com/aslanidisdim-art),
-[Çiğdem Şehitoğlu](https://github.com/cigdemsehitoglu),
-[MANJUNATH J K](https://github.com/manjunath-2007),
-[Khushal](https://github.com/Kswami3),
-[RITVIK](https://github.com/lowlevelbtw),
-[Rojhat Ürek](https://github.com/rojhaturek) and
-[Brishab KC](https://github.com/brishabkc24).
+[Çiğdem Şehitoğlu](https://github.com/cigdemsehitoglu) and
+[MANJUNATH J K](https://github.com/manjunath-2007).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.

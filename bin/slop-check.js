@@ -47,6 +47,7 @@ Options:
   --max-warnings <n>       exit 1 if there are more than n warnings
   --fail-on <level>        exit 1 if a finding is at or above high, medium or low
   --exit-zero              report failed limits but exit 0
+  --hook claude            run as a Claude Code hook: over a limit, exit 2 with the report on stderr
   --config <file>          read this config file, not .slopcheckrc.json in the root
   --strict-config          exit 2 when the config has any warning
   --ignore <glob>          skip paths matching glob (repeatable)
@@ -91,6 +92,7 @@ const OPTIONS = {
   'max-warnings': { type: 'string' },
   'fail-on': { type: 'string' },
   'exit-zero': { type: 'boolean' },
+  hook: { type: 'string' },
   config: { type: 'string' },
   'strict-config': { type: 'boolean' },
   ignore: { type: 'string', multiple: true },
@@ -229,7 +231,7 @@ function parseWholeNumber(value) {
   return /^\d+$/.test(text) ? Number(text) : NaN;
 }
 
-const VALUE_OPTIONS = new Set(['--max-score', '--max-findings', '--max-warnings', '--config', '--ignore', '--rule', '--skip-rule', '--fail-on', '--baseline', '--update-baseline', '--prune-baseline', '--output', '--stdin-filename', '--print-config']);
+const VALUE_OPTIONS = new Set(['--max-score', '--max-findings', '--max-warnings', '--config', '--ignore', '--rule', '--skip-rule', '--fail-on', '--baseline', '--update-baseline', '--prune-baseline', '--output', '--stdin-filename', '--print-config', '--hook']);
 
 // `--commit-msg` takes the file as a positional so pre-commit can run
 // `slop-check --commit-msg <user-args...> <file>`, while still allowing
@@ -327,6 +329,20 @@ function writeReport(file, report) {
   }
 }
 
+// A turn that the agent started because this hook refused the last one. Refusing it too would keep
+// the agent going over a finding it cannot fix.
+function isRefusedTurn() {
+  // A person typed the command, so there is no input to wait for.
+  if (process.stdin.isTTY) return false;
+  const text = readFileSync(0, 'utf8').trim();
+  if (text === '') return false;
+  try {
+    return JSON.parse(text)?.stop_hook_active === true;
+  } catch {
+    throw new SlopCheckError('--hook claude needs the JSON of the hook on standard input');
+  }
+}
+
 function withPathHint(message, positionals) {
   const cwd = process.cwd();
   const pathGiven = positionals.some((value) => {
@@ -362,7 +378,7 @@ function main() {
     if (command !== 'init') allowed.push('config');
     if (command === 'list-rules') allowed.push('json');
     const other = Object.keys(flags).find((name) => !allowed.includes(name));
-    if (['rule', 'skip-rule', 'output'].includes(other)) {
+    if (['rule', 'skip-rule', 'output', 'hook'].includes(other)) {
       throw new SlopCheckError(`--${other} only works with a check, not with --init, --list-rules or --explain`);
     }
     if (other !== undefined || positionals.length > 0) {
@@ -373,6 +389,16 @@ function main() {
   const baselineFile = flags.baseline ?? flags['update-baseline'] ?? flags['prune-baseline'];
   if (flags.output !== undefined && baselineFile !== undefined && resolve(flags.output) === resolve(baselineFile)) {
     throw new SlopCheckError('--output and the baseline must be two different files');
+  }
+  if (flags.hook !== undefined) {
+    if (flags.hook !== 'claude') {
+      throw new SlopCheckError(`unknown --hook "${flags.hook}". Use --hook claude.`);
+    }
+    const other = ['stdin', 'stdin-filename', 'commit-msg', 'pre-push'].find((name) => flags[name] !== undefined);
+    if (other !== undefined) {
+      throw new SlopCheckError(`--hook cannot be used with --${other}`);
+    }
+    if (isRefusedTurn()) return 0;
   }
   if (flags.init) {
     process.stdout.write(initConfig());
@@ -676,15 +702,26 @@ function main() {
   if (flags.output !== undefined) {
     writeReport(flags.output, selectedReport(result, flags, options));
   }
+  const failed = !passed && !flags['exit-zero'];
+  // An agent reads only stderr when it refuses the turn.
+  const out = failed && flags.hook ? process.stderr : process.stdout;
   if (!printsTextToStdout) {
-    process.stdout.write(selectedReport(result, flags, options));
+    out.write(selectedReport(result, flags, options));
   } else if (!flags.quiet || result.findings.length > 0 || result.unusedIgnores?.length > 0) {
     const color = !flags['no-color'] && !process.env.NO_COLOR &&
-      Boolean(process.stdout.isTTY || process.env.FORCE_COLOR);
-    process.stdout.write(formatText(result, { ...options, color }));
+      Boolean(out.isTTY || process.env.FORCE_COLOR);
+    out.write(formatText(result, { ...options, color }));
   }
 
-  return passed || flags['exit-zero'] ? 0 : 1;
+  return failed ? 1 : 0;
+}
+
+// An agent refuses the turn on exit 2 and only shows the message of any other code, so `--hook` swaps
+// 1 and 2. Read from the arguments, since a command line that cannot be parsed must not refuse one.
+const isHook = process.argv.slice(2).some((arg) => arg === '--hook' || arg.startsWith('--hook='));
+
+function exitCodeOf(code) {
+  return isHook && code !== 0 ? 3 - code : code;
 }
 
 // The reader of a pipe (`| head`, `| grep -m1`) closing early is the reader
@@ -698,11 +735,11 @@ process.stdout.on('error', (error) => {
     process.exit();
   }
   process.stderr.write(`${error.stack ?? error}\n`);
-  process.exit(2);
+  process.exit(exitCodeOf(2));
 });
 
 try {
-  process.exitCode = main();
+  process.exitCode = exitCodeOf(main());
 } catch (error) {
   if (error instanceof SlopCheckError) {
     process.stderr.write(`slop-check: ${error.message}\n`);
@@ -711,5 +748,5 @@ try {
     // exits 2, because exit 1 means a limit failed.
     process.stderr.write(`${error.stack ?? error}\n`);
   }
-  process.exitCode = 2;
+  process.exitCode = exitCodeOf(2);
 }
