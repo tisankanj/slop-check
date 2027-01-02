@@ -57,7 +57,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
-- `debug-leftover` no longer mistakes PHP class constructors such as `new Dump()` for debug calls.
+- `debug-leftover` no longer mistakes PHP class constructors such as `new Dump()` for debug calls
+  ([#1212](https://github.com/tisankanj/slop-check/pull/1212), [@lowlevelbtw](https://github.com/lowlevelbtw)).
 
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
