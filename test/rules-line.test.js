@@ -5,7 +5,9 @@ import { checkFile, checkPullRequestText } from '../src/check.js';
 
 const EM_DASH = String.fromCharCode(0x2014);
 const DEFAULT_RULES = new Set(RULES.filter((rule) => rule.defaultOn).map((rule) => rule.id));
-const ALL_RULES = new Set(RULES.map((rule) => rule.id));
+const EVERY_RULE = new Set(RULES.map((rule) => rule.id));
+// The markers in these tests give no reason.
+const ALL_RULES = new Set([...EVERY_RULE].filter((id) => id !== 'unexplained-ignore'));
 
 function ruleIds(path, lines, enabled = ALL_RULES) {
   const file = { path, lines: lines.map((text, index) => ({ number: index + 1, text })) };
@@ -1127,6 +1129,81 @@ describe('lint-escape', () => {
     assertClean('lint-escape', 'test/a.js', '// eslint-disable-next-line');
     assertClean('lint-escape', 'test/a.py', 'from cart import *  # noqa');
     assertClean('lint-escape', 'a.rb', '# noqa');
+  });
+});
+
+describe('unexplained-ignore (#695)', () => {
+  const lines = (path, texts, enabled = EVERY_RULE, customRules = []) => checkFile(
+    { path, lines: texts.map((text, index) => ({ number: index + 1, text })) }, enabled, undefined, path, null, customRules,
+  ).filter((finding) => finding.rule === 'unexplained-ignore').map((finding) => finding.line);
+
+  test('is off by default', () => {
+    assert.ok(!ruleIds('a.js', ['// slop-check-ignore-next-line', 'debugger;'], DEFAULT_RULES).includes('unexplained-ignore'));
+  });
+  test('flags every kind of marker without a reason, with and without rule ids', () => {
+    for (const [path, line] of [
+      ['a.js', 'debugger; // slop-check-ignore'],
+      ['a.js', 'debugger; // slop-check-ignore debug-leftover'],
+      ['a.js', '// slop-check-ignore-next-line'],
+      ['a.js', '/* slop-check-ignore-next-line debug-leftover, empty-catch */'],
+      ['a.js', ' * slop-check-ignore-file'],
+      ['a.js', '// slop-check-ignore-start empty-catch'],
+      ['a.js', '// slop-check-ignore: test fixture'],
+      ['a.js', '// slop-check-ignore --'],
+      ['a.js', '/* slop-check-ignore -- */ save(); // -- later'],
+      ['a.js', '/* slop-check-ignore */ i --; save();'],
+      ['a.py', 'breakpoint()  # slop-check-ignore'],
+      ['a.sql', '-- slop-check-ignore-next-line'],
+      ['a.lua', '--[[ slop-check-ignore ]] -- ... rest of the code'],
+      ['a.hs', '{- slop-check-ignore -} -- a note'],
+      ['a.html', '<!-- slop-check-ignore -->'],
+      ['a.blade.php', '{{-- slop-check-ignore --}} -- text'],
+      ['a.erb', '<%# slop-check-ignore %> -- text'],
+      ['README.md', '<!-- slop-check-ignore-next-line buzzword -->'],
+    ]) {
+      assert.deepEqual(lines(path, [line]), [1], line);
+    }
+  });
+  test('leaves a marker with a reason alone', () => {
+    for (const [path, line] of [
+      ['a.js', 'debugger; // slop-check-ignore -- kept for support'],
+      ['a.js', 'debugger; // slop-check-ignore debug-leftover -- kept for support'],
+      ['a.js', '/* slop-check-ignore-next-line debug-leftover, empty-catch -- see #12 */'],
+      ['a.js', '// slop-check-ignore-file -- übernommen'],
+      ['a.js', '// slop-check-ignore-start empty-catch -- old API'],
+      ['a.sql', '-- slop-check-ignore-next-line -- sample data'],
+      ['a.html', '<!-- slop-check-ignore -- quoted text -->'],
+      ['a.erb', '<%# slop-check-ignore -- quoted text -%>'],
+    ]) {
+      assert.deepEqual(lines(path, [line]), [], line);
+    }
+  });
+  test('needs no reason on an end marker, and leaves text that is no marker alone', () => {
+    for (const line of ['// slop-check-ignore-end', '// slop-check-ignore-startup', '// use slop-check-ignore-file to skip', 'const s = "slop-check-ignore";']) {
+      assert.deepEqual(lines('a.js', [line]), [], line);
+    }
+    assert.deepEqual(lines('README.md', ['Add `slop-check-ignore` to the line.']), []);
+  });
+  test('flags a marker in a string or a sentence when it hides a finding there', () => {
+    assert.deepEqual(lines('a.js', ['const key = "YOUR_API_KEY", note = "slop-check-ignore";', 'const note = "slop-check-ignore";']), [1]);
+    assert.deepEqual(lines('README.md', ['We delve into slop-check-ignore.', 'Use slop-check-ignore em-dash as we delve into it.']), [1]);
+  });
+  test('no marker hides it, also not one that names it', () => {
+    assert.deepEqual(lines('a.js', ['// slop-check-ignore-file', '// slop-check-ignore']), [1, 2]);
+    assert.deepEqual(lines('a.js', ['// slop-check-ignore-file unexplained-ignore']), [1]);
+    assert.deepEqual(lines('a.js', ['// slop-check-ignore-start -- old', '// slop-check-ignore-next-line -- old', '// slop-check-ignore', '// slop-check-ignore-end']), [3]);
+  });
+  test('reads one marker at a time', () => {
+    assert.deepEqual(lines('a.js', ['/* slop-check-ignore */ debugger; // slop-check-ignore-next-line -- kept']), [1]);
+    assert.deepEqual(lines('a.js', ['/* slop-check-ignore -- kept */ debugger; // slop-check-ignore-next-line']), [1]);
+  });
+  test('in a Markdown fence reads only the markers that work there', () => {
+    assert.deepEqual(lines('README.md', ['```js', '// slop-check-ignore-file', '// slop-check-ignore-next-line', '```']), [3]);
+  });
+  test('knows the ids of custom rules', () => {
+    const custom = { id: 'no-legacy', scope: 'line', appliesTo: () => true, check: (ctx) => ctx.text.includes('oldApi('), weight: 1, message: 'Use the new one.', custom: true };
+    const enabled = new Set([...EVERY_RULE, 'no-legacy']);
+    assert.deepEqual(lines('a.js', ['oldApi("slop-check-ignore no-legacy");', 'const key = "YOUR_API_KEY", note = "slop-check-ignore no-legacy";'], enabled, [custom]), [1]);
   });
 });
 

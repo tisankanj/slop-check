@@ -256,6 +256,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `debug-leftover` | medium | `debugger`, `console.log('user:', user)`, `breakpoint()`, `ipdb.set_trace()`, `dbg!`, `binding.pry`, `binding.break`, `var_dump()`, `print(f"{x=}")` |
 | `type-escape` | medium | `as any`, `: any`, `Promise<any>`, `as unknown as T`, `@ts-ignore`, `@ts-nocheck`, bare `# type: ignore`, `# pyright: ignore` or `# ty: ignore` |
 | `lint-escape` | low | Bare `eslint-disable`, `biome-ignore lint:`, `oxlint-disable`, `deno-lint-ignore`, `# noqa`, `# flake8: noqa`, `# ruff: noqa`, `# pylint: disable=all`, `# pylint: disable-next=all`, `# pylint: skip-file`, `//nolint`, `@SuppressWarnings("all")`, `@Suppress("ALL")`, `#pragma warning disable`, `# rubocop:disable all`, `// swiftlint:disable all`, `# mypy: ignore-errors`, `#![allow(warnings)]`, `#[allow(clippy::all)]`, `phpcs:disable`, `@phpstan-ignore-line` |
+| `unexplained-ignore` | low | A `slop-check-ignore` marker with no reason after `--`. **Off by default.** |
 | `change-history-comment` | medium | `// Updated to use ...`, `// Added error handling` |
 | `pointer-comment` | medium | `// <-- add this line`, `# <-- CHANGED`, `// ← fixed`, `// 👈 new` |
 | `filepath-comment` | medium | `// filepath: src/cart/total.js`, `# filepath: app/models/cart.py` |
@@ -504,6 +505,10 @@ In Markdown-style code fences and RST or AsciiDoc literal examples, file and blo
 A next-line, file or block marker must start a line or follow a comment opener (`//`, `/*`, `*`, `#`, `--`, `<!--`, or `;` at the start of a line), so prose that only names it does nothing, and `slop-check-ignore-startup` is not a marker. A longer string that holds a comment opener and then the marker still counts. Blocks do not nest: a second `-start` inside a block does nothing, and the first `-end` closes the block. A `-start` with no `-end` skips the rest of the file. The markers are read from the whole file, so a marker on an unchanged line counts; with `--stdin` only the diff's added lines are seen. When a file is skipped and nothing else is left to check, the report says how many files the marker skipped.
 
 A marker that hides a finding is counted in the report: `Markers hid 2 findings.` appears in the text and Markdown reports, and `--json` has the count in `suppressed`. A file marker with rule ids counts the findings it hides the same way. A whole-file marker with no rule ids skips the file instead; when other files are checked, the report says how many files file markers skipped, and `--json` has that count in `suppressedFiles`. The score and exit code do not change, and nothing is shown when the counts are 0.
+
+A reason goes after `--`, behind the rule ids: `slop-check-ignore-next-line debug-leftover -- kept for support`. Turn on
+the rule `unexplained-ignore` to require one on every line, next-line, file and start marker in a file. No marker hides this rule, and it also reads
+the files that a file marker skips. It does not read commit messages.
 
 A marker stays behind when the line it was for is fixed, and can hide a new finding one day. `slop-check --all --report-unused-ignores`
 lists every marker that hides no finding, and in a list of rule ids the ids that hide none. It prints the list with `--quiet` too:
