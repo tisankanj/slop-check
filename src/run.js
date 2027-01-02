@@ -640,6 +640,7 @@ export function runCheck(options) {
     ...(emptyRange && { emptyRange }),
     baseMissing,
     mode: options.mode,
+    ...(hasPaths && { paths: options.paths }),
     files: checkedFiles.length,
     skippedLarge: scanStats.skippedLarge,
     skippedBinary,
