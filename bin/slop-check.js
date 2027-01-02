@@ -633,7 +633,7 @@ function main() {
       notebooks: flags.format !== 'gitlab' && flags.format !== 'github' && flags.format !== 'sarif',
     });
   } catch (error) {
-    if (error instanceof SlopCheckError && error.message === `unknown base "${positionals[0]}"`) {
+    if (error instanceof SlopCheckError && error.message.startsWith(`unknown base "${positionals[0]}"`)) {
       error.message = withPathHint(error.message, positionals);
     }
     throw error;

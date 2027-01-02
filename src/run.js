@@ -413,7 +413,16 @@ export function runCheck(options) {
         : !config.base.startsWith('origin/') && refExists(root, `origin/${config.base}`)
           ? `origin/${config.base}`
           : config.base;
-      base = findBase(root, candidate);
+      try {
+        base = findBase(root, candidate);
+      } catch (error) {
+        if (error instanceof SlopCheckError && error.message.startsWith(`unknown base "${candidate}"`)) {
+          const configFile = config.files?.[config.files.length - 1];
+          const source = configFile ? ` (from "base" in ${configFile})` : ' (from "base" in config)';
+          error.message = `${error.message}${source}`;
+        }
+        throw error;
+      }
     } else {
       const detected = defaultBaseRef(root);
       if (detected === null) {

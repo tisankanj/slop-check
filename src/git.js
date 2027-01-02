@@ -170,7 +170,10 @@ export function findBase(cwd, ref, head = 'HEAD') {
     return null;
   }
   if (!refExists(cwd, name)) {
-    throw new SlopCheckError(`unknown base "${name}"`);
+    const hint = !name.startsWith('origin/') && refExists(cwd, `origin/${name}`)
+      ? ` (try "origin/${name}")`
+      : '';
+    throw new SlopCheckError(`unknown base "${name}"${hint}`);
   }
   if (head !== 'HEAD' && !refExists(cwd, head)) {
     throw new SlopCheckError(`unknown target "${head}"`);
