@@ -110,6 +110,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   ([#1211](https://github.com/tisankanj/slop-check/pull/1211), [@Kswami3](https://github.com/Kswami3)).
 - Markdown reports now list `fail-on-unused-ignores` alongside the other failed limits when unused markers fail a run
   ([#1213](https://github.com/tisankanj/slop-check/pull/1213), [@manjunath-2007](https://github.com/manjunath-2007)).
+- With an empty filename, `--baseline`, `--update-baseline` and `--prune-baseline` now say which option needs a file
+  ([#1217](https://github.com/tisankanj/slop-check/pull/1217), [@syrah09](https://github.com/syrah09)).
 
 ## [1.12.0] - 2026-12-31
 

@@ -2002,6 +2002,16 @@ test('baseline config is relative to the root and only used for full checks', (t
   assert.equal(JSON.parse(diff.stdout).findings.length, 1);
 });
 
+test('an empty baseline filename reports which option needs a file (#1166)', (t) => {
+  const dir = makeRepo(t);
+  for (const flag of ['--baseline', '--update-baseline', '--prune-baseline']) {
+    const { code, stdout, stderr } = run(dir, ['--all', flag, '']);
+    assert.equal(code, 2, flag);
+    assert.equal(stdout, '', flag);
+    assert.equal(stderr.trim(), `slop-check: ${flag} needs a file`);
+  }
+});
+
 test('--baseline filters before both gates and reports the hidden count', (t) => {
   const dir = makeDirtyBranch(t);
   const file = '.slop-baseline.json';

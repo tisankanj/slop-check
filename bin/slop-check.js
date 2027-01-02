@@ -369,6 +369,11 @@ function main() {
       throw new SlopCheckError(`--${command} cannot be used with ${other === undefined ? 'a base' : `--${other}`}`);
     }
   }
+  for (const name of ['baseline', 'update-baseline', 'prune-baseline']) {
+    if (flags[name] === '') {
+      throw new SlopCheckError(`--${name} needs a file`);
+    }
+  }
   // The report is written last, so it would replace the baseline this run reads or saves.
   const baselineFile = flags.baseline ?? flags['update-baseline'] ?? flags['prune-baseline'];
   if (flags.output !== undefined && baselineFile !== undefined && resolve(flags.output) === resolve(baselineFile)) {
