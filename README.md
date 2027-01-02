@@ -410,12 +410,16 @@ Use a leading dot for the file extension and a supported extension without a dot
 value. Matching ignores case. An unknown language exits `2`. Run `slop-check --print-config cart.inc`
 to see which rules apply. Paths in `ignore`, `overrides` and reports keep the original extension.
 
-Each rule in `rules` or `overrides` accepts `"on"`, `"off"` or `"warn"`. Setting a rule to
+Each rule in `rules` or `overrides` accepts `"on"`, `"off"`, `"warn"`, `"high"`, `"medium"` or `"low"`. Setting a rule to
 `"warn"` keeps it running and reports its findings (marked `[warn]` in text, `"level": "warn"` in
 JSON, `note` in SARIF, `info` in GitLab, and `::notice` in GitHub Actions), without counting them
 toward the score, `--max-score`, `--max-findings` or `--fail-on`. Use `--max-warnings` or `maxWarnings`
 to fail when warnings exceed a limit. In the Action, the same holds for `max-score`,
 `max-findings` and `fail-on`, and `comment: on-findings` still posts a comment for a warning. `"warn"` needs v1.11.0 or later.
+
+`"high"`, `"medium"` or `"low"` turns a rule on and gives its findings that weight (5, 3 or 1) in the score, `failOn`
+and every report, so `"debug-leftover": "high"` with `"failOn": "high"` stops a `debugger`. `"on"` keeps the weight of
+the rule itself, and so does `--rule`, which ignores the config. A severity needs v1.13.0 or later.
 
 `ignore` supports `**`, `*` and `?` glob patterns. You can use folder names such as
 `docs` or `docs/` to ignore a folder and its contents at any depth, or explicit
@@ -430,7 +434,7 @@ The leading `!` needs v1.11.0 or later. Brace lists are not supported and produc
 config patterns. `[` and `]` match themselves, so a route folder such as `app/[slug]/**`
 works as written, but `[abc]` ranges are not supported.
 
-`overrides` sets rules to `"on"`, `"off"` or `"warn"` for matching paths without ignoring the
+`overrides` sets rules to any of these values for matching paths without ignoring the
 rest of the rules on those files. Each entry takes `files` (using the same glob
 patterns as `ignore`) and `rules`. Later entries win over earlier ones, and every
 matching entry wins over the top-level `rules`. Commit messages have no path, so

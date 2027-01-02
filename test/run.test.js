@@ -3557,6 +3557,52 @@ test('a change that removes more tests than it adds is reported (#926)', (t) => 
   assert.equal(JSON.parse(formatGitlab(result))[0].location.lines.begin, 1);
 });
 
+test('an override decides how removed-test counts for a file (#644)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'cart.test.js', "test('adds', () => {});\ntest('removes', () => {});\n");
+  writeCartTests(dir, "test('adds', () => {});\n");
+  const found = (rules, override) => {
+    writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({
+      rules: { 'removed-test': rules }, overrides: [{ files: ['*.test.js'], rules: { 'removed-test': override } }],
+    }));
+    return runCheck({ cwd: dir, mode: 'branch' }).findings.map(({ rule, weight, level }) => [rule, weight, level]);
+  };
+  assert.deepEqual(found('high', 'medium'), [['removed-test', 3, undefined]]);
+  assert.deepEqual(found('warn', 'high'), [['removed-test', 5, undefined]]);
+  assert.deepEqual(found('high', 'warn'), [['removed-test', 1, 'warn']]);
+  assert.deepEqual(found('warn', 'on'), [['removed-test', 1, undefined]]);
+});
+
+test('a severity reaches commits, notebooks, custom rules and every report (#644)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({
+    customRules: [{ id: 'no-fixme', pattern: 'FIXME', message: 'FIXME left', weight: 'low' }],
+    rules: { 'no-fixme': 'high', 'debug-leftover': 'high', 'chat-reply-commit': 'low' },
+    overrides: [{ files: ['n.ipynb'], rules: { 'debug-leftover': 'low' } }],
+  }));
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  commitFile(dir, 'a.js', '// FIXME later\ndebugger;\n', 'feat: change\n\nCertainly! Here is the updated code.');
+  commitFile(dir, 'n.ipynb', JSON.stringify({ cells: [{ cell_type: 'code', source: 'breakpoint()' }] }));
+  const result = runCheck({ cwd: dir, mode: 'branch', committedOnly: true, notebooks: true });
+  const got = result.findings.map(({ rule, file, weight }) => [rule, file, weight]).sort((a, b) => (`${a}` < `${b}` ? -1 : 1));
+  assert.deepEqual(got, [
+    ['chat-reply-commit', undefined, 1],
+    ['debug-leftover', 'a.js', 5],
+    ['debug-leftover', 'n.ipynb', 1],
+    ['no-fixme', 'a.js', 5],
+  ]);
+  assert.equal(result.score, 60);
+
+  assert.deepEqual(JSON.parse(formatSarif(result)).runs[0].results.map(({ level }) => level), ['error', 'error']);
+  assert.match(formatAnnotations(result.findings).join('\n'), /^::error file=a\.js,line=2,title=debug-leftover::/m);
+  assert.deepEqual(JSON.parse(formatGitlab(result)).filter(({ location }) => location.path === 'a.js').map(({ severity }) => severity), ['major', 'major']);
+  assert.match(formatMarkdown(result), /^2 high, 0 medium, 2 low\./m);
+
+  writeFileSync(join(dir, 'message.txt'), 'Certainly! Here is the updated code.\n');
+  const message = runCheck({ cwd: dir, mode: 'commit-msg', commitMsg: 'message.txt' });
+  assert.deepEqual(message.findings.map(({ rule, weight }) => [rule, weight]), [['chat-reply-commit', 1]]);
+});
+
 test('removed-test stays quiet when a test moves, is renamed, or is re-indented (#926)', (t) => {
   const dir = makeRepo(t);
   commitFile(dir, 'cart.test.js', "test('adds', () => { assert.equal(add(1, 1), 2); });\ntest('removes', () => { assert.equal(remove(2), 1); });\n");

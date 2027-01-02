@@ -2632,6 +2632,38 @@ test('a rule set to "warn" reports findings without counting in score or gates (
   assert.equal(forced.code, 1);
 });
 
+test('a rule set to a severity gets that weight in the score, the gates and the lists (#644)', (t) => {
+  const dir = makeRepo(t);
+  const configure = (config) => writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify(config));
+  configure({ rules: { 'debug-leftover': 'high', 'em-dash': 'medium' }, failOn: 'high' });
+  writeFileSync(join(dir, 'a.js'), 'debugger;\n');
+  git(dir, 'add', '.');
+
+  const text = run(dir, ['--staged']);
+  assert.equal(text.code, 1);
+  assert.match(text.stdout, /^1 high, 0 medium, 0 low\./m);
+  assert.doesNotMatch(text.stderr, /must be/);
+  const json = JSON.parse(run(dir, ['--staged', '--json']).stdout);
+  assert.equal(json.score, 25);
+  assert.deepEqual(json.findings.map(({ rule, weight, severity, level }) => [rule, weight, severity, level]), [['debug-leftover', 5, 'high', undefined]]);
+
+  const listed = run(dir, ['--list-rules']).stdout;
+  assert.match(listed, /^debug-leftover +high +on +Debug/m);
+  assert.match(listed, /^em-dash +medium +on +/m);
+  const rules = JSON.parse(run(dir, ['--list-rules', '--json']).stdout);
+  const { weight, severity, enabled, level } = rules.find((rule) => rule.id === 'debug-leftover');
+  assert.deepEqual([weight, severity, enabled, level], [5, 'high', true, undefined]);
+
+  const printed = run(dir, ['--print-config', 'a.js']).stdout;
+  assert.match(printed, /^high   debug-leftover +rules of \.slopcheckrc\.json$/m);
+  assert.match(printed, /^medium em-dash +rules of \.slopcheckrc\.json$/m);
+
+  configure({ rules: { 'debug-leftover': 'high' }, overrides: [{ files: ['a.js'], rules: { 'debug-leftover': 'low' } }], failOn: 'medium' });
+  const lowered = run(dir, ['--staged']);
+  assert.equal(lowered.code, 0);
+  assert.match(lowered.stdout, /^0 high, 0 medium, 1 low\./m);
+});
+
 test('--stdin-filename reads absolute, dotted and subfolder names from the repository root (#456)', (t) => {
   const dir = makeRepo(t);
   mkdirSync(join(dir, 'src'), { recursive: true });
@@ -2948,8 +2980,8 @@ test('--list-rules and --print-config separate and align long custom rule ids (#
   const printed = run(dir, ['--print-config', 'a.js']);
   assert.equal(printed.code, 0, printed.stderr);
   const configRows = printed.stdout.split('\n');
-  const shortConfig = configRows.find((row) => row.startsWith('warn empty-catch '));
-  const longConfig = configRows.find((row) => row.startsWith('on   ' + longId));
+  const shortConfig = configRows.find((row) => row.startsWith('warn   empty-catch '));
+  const longConfig = configRows.find((row) => row.startsWith('on     ' + longId));
   assert.match(longConfig, /no-direct-database-access +customRules of \.slopcheckrc\.json/);
   assert.equal(shortConfig.indexOf('rules of .slopcheckrc.json'), longConfig.indexOf('customRules of .slopcheckrc.json'));
 });

@@ -7,6 +7,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `rules` and `overrides` accept `"high"`, `"medium"` and `"low"` next to `"on"`, `"off"` and `"warn"`. The rule is then on
+  and its findings get that weight in the score, the gates and every report. An override of `removed-test` now also wins
+  over `"warn"` in the top-level `rules`.
 - `secret-fallback` checks PHP: `env('JWT_SECRET', 'x')`, `getenv('DB_PASSWORD') ?: 'x'`, `$_ENV['API_TOKEN'] ?? 'x'` and
   `$_SERVER['API_TOKEN'] ?? 'x'`, so a score can go up
   ([#1103](https://github.com/tisankanj/slop-check/pull/1103), [@DonFazen](https://github.com/DonFazen)).

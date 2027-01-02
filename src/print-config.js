@@ -103,7 +103,7 @@ function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
     } else if (value !== 'off' && !rulePaths.some((rulePath) => ruleRunsOn(rule, rulePath, firstLine, config.languages))) {
       notes.push('does not run on this kind of file');
     }
-    return `${value.padEnd(5)}${rule.id.padEnd(width)}${notes.filter(Boolean).join('; ')}`.trimEnd();
+    return `${value.padEnd(7)}${rule.id.padEnd(width)}${notes.filter(Boolean).join('; ')}`.trimEnd();
   });
 }
 

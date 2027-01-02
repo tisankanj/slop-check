@@ -61,7 +61,7 @@ way.
    plain sentence that says what to do.
    For a new rule, add its id to `$defs.rules.properties` in
    [`schema/slopcheckrc.schema.json`](schema/slopcheckrc.schema.json). Follow an
-   existing entry for the `on`, `off` and `warn` values. Run
+   existing entry for the values. Run
    `node --test test/config.test.js` to check that the schema matches the rules.
 2. Add tests with two kinds of cases: lines it **flags**, and lines it **does
    not flag**. Every false positive you know about becomes a "does not flag" case.
