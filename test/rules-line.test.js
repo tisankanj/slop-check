@@ -721,6 +721,24 @@ describe('debug-leftover', () => {
     assertClean('debug-leftover', 'a.rs', 'let size = 1; // dbg!(size)');
     assertClean('debug-leftover', 'a.rb', 'process(item) # binding.irb');
   });
+  test('does not mistake PHP class construction for a debug call (#1105)', () => {
+    for (const path of ['a.php', 'view.phtml']) {
+      for (const expression of [
+        'new Dump($x);', 'new DD($x);', 'new \\Dump($x);', 'new Foo\\Dump($x);',
+        'NEW \\Foo\\Bar\\DD ($x);', 'new\tDump($x);', 'new Var_Dump($x);',
+        'new /* note */ Dump($x);', 'new /* note // */ \\Foo\\DD($x);',
+      ]) {
+        assertClean('debug-leftover', path, expression);
+      }
+      for (const expression of [
+        'dump($x);', '\\dump($x);', 'dd($x);', 'var_dump($x);', '@dd($x);',
+        'die(var_dump($x));', 'new Report(dump($x));', 'new Dump(dd($x));',
+        'new /* note */ Dump(dd($x));', 'new Dump($x); dump($x);', 'new \\Foo\\Dump($x); \\dd($x);',
+      ]) {
+        assertFlags('debug-leftover', path, expression);
+      }
+    }
+  });
   test('recognizes Python breakpoints in code, including after a quoted hash (#488)', () => {
     assertFlags('debug-leftover', 'a.py', 'label = "#"; ipdb.set_trace() # inspect');
     assertFlags('debug-leftover', 'a.py', 'pudb.set_trace()');
