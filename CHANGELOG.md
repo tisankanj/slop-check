@@ -76,6 +76,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - The Action comment and job summary show the message of a custom rule as it is written, so `<Button>` no longer
   disappears and `@name` notifies nobody. The `Checked:` line no longer notifies anyone either
   ([#1080](https://github.com/tisankanj/slop-check/pull/1080), [@DonFazen](https://github.com/DonFazen)).
+- `placeholder-value` skips `_example`, `_examples` and `__examples__` folders to avoid false positive findings
+  ([#1211](https://github.com/tisankanj/slop-check/pull/1211), [@Kswami3](https://github.com/Kswami3)).
 
 ## [1.12.0] - 2026-12-31
 
