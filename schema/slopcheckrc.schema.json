@@ -223,6 +223,18 @@
           ],
           "description": "Edit or conflict marker left in the file."
         },
+        "truncation-notice": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off",
+            "warn",
+            "high",
+            "medium",
+            "low"
+          ],
+          "description": "A tool left lines out here. Put the real lines back."
+        },
         "source-code-fence": {
           "type": "string",
           "enum": [
