@@ -2705,3 +2705,38 @@ test('force push of a feature branch still compares with the default branch and 
   const tagRun = await captureStdout(() => runAction({ env: tagSetup.env, fetchFn: fakeFetch([]).fetchFn, cwd: tagSetup.repo }));
   assert.deepEqual(tagRun.result, { score: 0, failed: false });
 });
+
+test('base accepts a full refs/heads/ ref and prefers origin/<name>', async (t) => {
+  const { repo, env } = setup(t, {
+    eventName: 'merge_group',
+    event: {},
+    inputs: { INPUT_BASE: 'refs/heads/main', INPUT_COMMENT: 'false' },
+  });
+  const remote = makeTempDir(t, 'slop-check-remote-');
+  git(remote, 'init', '-q', '--bare');
+  git(repo, 'remote', 'add', 'origin', remote);
+  git(repo, 'push', '-q', 'origin', 'main');
+  git(repo, 'branch', '-q', '-D', 'main');
+  const result = await quietly(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(result, { score: 25, failed: false });
+});
+
+test('base with a missing refs/heads/ branch fails with exit code 2', async (t) => {
+  const { repo, env } = setup(t, {
+    inputs: { INPUT_BASE: 'refs/heads/does-not-exist', INPUT_COMMENT: 'false' },
+  });
+  const { result, output } = await captureStdout(() =>
+    runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo })
+  );
+  assert.deepEqual(result, { score: null, failed: true, exitCode: 2 });
+  assert.match(output, /::error::.*base "refs\/heads\/does-not-exist"/);
+});
+
+test('base accepts a full refs/tags/ ref', async (t) => {
+  const { repo, env } = setup(t, {
+    inputs: { INPUT_BASE: 'refs/tags/v1.0.0', INPUT_COMMENT: 'false' },
+  });
+  git(repo, 'tag', 'v1.0.0', 'main');
+  const result = await quietly(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(result, { score: 25, failed: false });
+});
