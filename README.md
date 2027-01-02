@@ -1351,8 +1351,9 @@ Thank you to everyone who has made slop-check better:
 [kunxun](https://github.com/Kun-xui),
 [justzi](https://github.com/wudi341),
 [Kesh.](https://github.com/4onv),
-[Manshi Gupta](https://github.com/ui-manshi) and
-[Peter Z](https://github.com/Nitjsefnie).
+[Manshi Gupta](https://github.com/ui-manshi),
+[Peter Z](https://github.com/Nitjsefnie) and
+[Lubai](https://github.com/sunxiuguo).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.
