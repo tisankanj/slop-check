@@ -8,7 +8,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Added
 
 - New rule `truncation-notice` (high weight, on by default) flags a line that is only the notice of a tool that left
-  lines out, such as `[... 120 lines omitted ...]`, `… +123 lines` or `[truncated]`, so a score can go up.
+  lines out, such as `[... 120 lines omitted ...]`, `… +123 lines` or `[truncated]`, so a score can go up
+  ([#1225](https://github.com/tisankanj/slop-check/pull/1225), [@Nitjsefnie](https://github.com/Nitjsefnie)).
 - New option `--hook claude` runs slop-check as a Claude Code hook without a wrapper script: over a limit it exits `2`
   with the report on stderr, a usage, config or git error exits `1`, and a turn is refused only once
   ([#1222](https://github.com/tisankanj/slop-check/pull/1222), [@Nitjsefnie](https://github.com/Nitjsefnie)).
