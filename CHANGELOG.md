@@ -76,7 +76,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - The Action comment and job summary show the message of a custom rule as it is written, so `<Button>` no longer
   disappears and `@name` notifies nobody. The `Checked:` line no longer notifies anyone either
   ([#1080](https://github.com/tisankanj/slop-check/pull/1080), [@DonFazen](https://github.com/DonFazen)).
-- Markdown reports now list `fail-on-unused-ignores` alongside the other failed limits when unused markers fail a run.
+- Markdown reports now list `fail-on-unused-ignores` alongside the other failed limits when unused markers fail a run
+  ([#1213](https://github.com/tisankanj/slop-check/pull/1213), [@manjunath-2007](https://github.com/manjunath-2007)).
 
 ## [1.12.0] - 2026-12-31
 
