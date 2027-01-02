@@ -24,6 +24,7 @@ const FILE_BY_RULE = {
   'focused-test': 'a.test.js',
   'placeholder-test': 'a.test.js',
   'edit-marker': 'a.js',
+  'truncation-notice': 'a.js',
   'em-dash': 'a.js',
   'chat-citation': 'README.md',
   buzzword: COMMIT_MESSAGE,
