@@ -758,7 +758,7 @@ same name). Run slop-check when the turn stops:
         "hooks": [
           {
             "type": "command",
-            "command": "npx --yes @tisankan/slop-check --hook claude --max-score 30"
+            "command": "npx --yes @tisankan/slop-check --max-score 30"
           }
         ]
       }
@@ -767,7 +767,9 @@ same name). Run slop-check when the turn stops:
 }
 ```
 
-`--hook claude` reads the hook's JSON on stdin and uses the exit codes Claude Code expects. It needs v1.13.0 or later:
+This shows the report, but it does not refuse a turn. With v1.13.0 or later, add `--hook claude` to the command, as in
+`slop-check --hook claude --max-score 30`. An older version does not know the option and exits `2`, which would refuse
+every turn. The option reads the hook's JSON on stdin and uses the exit codes Claude Code expects:
 
 - `0`: every limit holds, or there was nothing to check. The turn ends.
 - `2`: a limit failed. The report goes to stderr, so the model reads the findings and the turn goes on.
@@ -1367,8 +1369,12 @@ Thank you to everyone who has made slop-check better:
 [Peter Z](https://github.com/Nitjsefnie),
 [Lubai](https://github.com/sunxiuguo),
 [aslanidisdim-art](https://github.com/aslanidisdim-art),
-[Çiğdem Şehitoğlu](https://github.com/cigdemsehitoglu) and
-[MANJUNATH J K](https://github.com/manjunath-2007).
+[Çiğdem Şehitoğlu](https://github.com/cigdemsehitoglu),
+[MANJUNATH J K](https://github.com/manjunath-2007),
+[Khushal](https://github.com/Kswami3),
+[RITVIK](https://github.com/lowlevelbtw),
+[Rojhat Ürek](https://github.com/rojhaturek) and
+[Brishab KC](https://github.com/brishabkc24).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.
