@@ -5,7 +5,9 @@ import { checkFile, checkPullRequestText } from '../src/check.js';
 
 const EM_DASH = String.fromCharCode(0x2014);
 const DEFAULT_RULES = new Set(RULES.filter((rule) => rule.defaultOn).map((rule) => rule.id));
-const ALL_RULES = new Set(RULES.map((rule) => rule.id));
+const EVERY_RULE = new Set(RULES.map((rule) => rule.id));
+// The markers in these tests give no reason.
+const ALL_RULES = new Set([...EVERY_RULE].filter((id) => id !== 'unexplained-ignore'));
 
 function ruleIds(path, lines, enabled = ALL_RULES) {
   const file = { path, lines: lines.map((text, index) => ({ number: index + 1, text })) };
@@ -1127,6 +1129,86 @@ describe('lint-escape', () => {
     assertClean('lint-escape', 'test/a.js', '// eslint-disable-next-line');
     assertClean('lint-escape', 'test/a.py', 'from cart import *  # noqa');
     assertClean('lint-escape', 'a.rb', '# noqa');
+  });
+});
+
+describe('unexplained-ignore (#695)', () => {
+  const lines = (path, texts, enabled = EVERY_RULE, customRules = []) => checkFile(
+    { path, lines: texts.map((text, index) => ({ number: index + 1, text })) }, enabled, undefined, path, null, customRules,
+  ).filter((finding) => finding.rule === 'unexplained-ignore').map((finding) => finding.line);
+
+  test('is off by default', () => {
+    assert.ok(!ruleIds('a.js', ['// slop-check-ignore-next-line', 'debugger;'], DEFAULT_RULES).includes('unexplained-ignore'));
+  });
+  test('flags every kind of marker without a reason, with and without rule ids', () => {
+    for (const [path, line] of [
+      ['a.js', 'debugger; // slop-check-ignore'],
+      ['a.js', 'debugger; // slop-check-ignore debug-leftover'],
+      ['a.js', '// slop-check-ignore-next-line'],
+      ['a.js', '/* slop-check-ignore-next-line debug-leftover, empty-catch */'],
+      ['a.js', ' * slop-check-ignore-file'],
+      ['a.js', '// slop-check-ignore-start empty-catch'],
+      ['a.js', '// slop-check-ignore: test fixture'],
+      ['a.js', '// slop-check-ignore --'],
+      ['a.js', '/* slop-check-ignore -- */ save(); // -- later'],
+      ['a.js', '/* slop-check-ignore */ i --; save();'],
+      ['a.py', 'breakpoint()  # slop-check-ignore'],
+      ['a.sql', '-- slop-check-ignore-next-line'],
+      ['a.lua', '--[[ slop-check-ignore ]] -- ... rest of the code'],
+      ['a.hs', '{- slop-check-ignore -} -- a note'],
+      ['a.html', '<!-- slop-check-ignore -->'],
+      ['a.blade.php', '{{-- slop-check-ignore --}} -- text'],
+      ['a.erb', '<%# slop-check-ignore %> -- text'],
+      ['README.md', '<!-- slop-check-ignore-next-line buzzword -->'],
+    ]) {
+      assert.deepEqual(lines(path, [line]), [1], line);
+    }
+  });
+  test('leaves a marker with a reason alone', () => {
+    for (const [path, line] of [
+      ['a.js', 'debugger; // slop-check-ignore -- kept for support'],
+      ['a.js', 'debugger; // slop-check-ignore debug-leftover -- kept for support'],
+      ['a.js', '/* slop-check-ignore-next-line debug-leftover, empty-catch -- see #12 */'],
+      ['a.js', '// slop-check-ignore-file -- übernommen'],
+      ['a.js', '// slop-check-ignore-start empty-catch -- old API'],
+      ['a.sql', '-- slop-check-ignore-next-line -- sample data'],
+      ['a.html', '<!-- slop-check-ignore -- quoted text -->'],
+      ['a.erb', '<%# slop-check-ignore -- quoted text -%>'],
+    ]) {
+      assert.deepEqual(lines(path, [line]), [], line);
+    }
+  });
+  test('needs no reason on an end marker, and leaves text that is no marker alone', () => {
+    for (const line of ['// slop-check-ignore-end', '// slop-check-ignore-startup', '// use slop-check-ignore-file to skip', 'const s = "slop-check-ignore";']) {
+      assert.deepEqual(lines('a.js', [line]), [], line);
+    }
+    assert.deepEqual(lines('README.md', ['Add `slop-check-ignore` to the line.']), []);
+  });
+  test('flags a marker in a string or a sentence when it hides a finding there', () => {
+    assert.deepEqual(lines('a.js', ['const key = "YOUR_API_KEY", note = "slop-check-ignore";', 'const note = "slop-check-ignore";']), [1]);
+    assert.deepEqual(lines('README.md', ['We delve into slop-check-ignore.', 'Use slop-check-ignore em-dash as we delve into it.']), [1]);
+  });
+  test('no marker hides it, also not one that names it', () => {
+    assert.deepEqual(lines('a.js', ['// slop-check-ignore-file', '// slop-check-ignore']), [1, 2]);
+    assert.deepEqual(lines('a.js', ['// slop-check-ignore-file unexplained-ignore']), [1]);
+    assert.deepEqual(lines('a.js', ['// slop-check-ignore-start -- old', '// slop-check-ignore-next-line -- old', '// slop-check-ignore', '// slop-check-ignore-end']), [3]);
+  });
+  test('reads a long line of dashes fast', () => {
+    const start = performance.now();
+    assert.deepEqual(lines('a.js', [`// slop-check-ignore${' --'.repeat(100000)}`]), [1]);
+    assert.ok(performance.now() - start < 2000);
+  });
+  test('reads one marker at a time', () => {
+    assert.deepEqual(lines('a.js', ['/* slop-check-ignore */ debugger; // slop-check-ignore-next-line -- kept']), [1]);
+    assert.deepEqual(lines('a.js', ['/* slop-check-ignore -- kept */ debugger; // slop-check-ignore-next-line']), [1]);
+  });
+  test('in a Markdown fence reads only the markers that work there', () => {
+    assert.deepEqual(lines('README.md', ['```js', '// slop-check-ignore-file', '// slop-check-ignore-next-line', '```']), [3]);
+  });
+  test('knows the ids of custom rules', () => {
+    const custom = { id: 'no-legacy', scope: 'line', appliesTo: () => true, check: (ctx) => ctx.text.includes('oldApi('), weight: 1, message: 'Use the new one.', custom: true };
+    const enabled = new Set([...EVERY_RULE, 'no-legacy']);
+    assert.deepEqual(lines('a.js', ['oldApi("slop-check-ignore no-legacy");', 'const key = "YOUR_API_KEY", note = "slop-check-ignore no-legacy";'], enabled, [custom]), [1]);
   });
 });
 
@@ -2393,6 +2475,59 @@ describe('secret-fallback', () => {
     assertClean('secret-fallback', 'test/a.js', "const secret = process.env.JWT_SECRET || 'x';");
     assertClean('secret-fallback', 'examples/a.js', "const secret = process.env.JWT_SECRET || 'x';");
     assertClean('secret-fallback', 'a.js', "const secret = process.env.JWT_SECRET || 'changeme';");
+  });
+  test('flags PHP secrets with a fallback (#906)', () => {
+    assertFlags('secret-fallback', 'config.php', "'key' => env('JWT_SECRET', 'change-this-secret'),");
+    assertFlags('secret-fallback', 'config.php', "'db' => getenv('DB_PASSWORD') ?: 'root',");
+    assertFlags('secret-fallback', 'config.php', "'api' => $_ENV['STRIPE_API_KEY'] ?? 'sk_test_local',");
+    assertFlags('secret-fallback', 'config.php', '$key = $_SERVER["APP_SECRET"] ?? "dev";');
+    assertFlags('secret-fallback', 'config.php', "$_ENV['APP_SECRET'] ??= 'dev';");
+    assertFlags('secret-fallback', 'config.php', "$key = env('API_TOKEN') ?: 'dev';");
+    assertFlags('secret-fallback', 'config.php', "$key = (string) (getenv('API_TOKEN', true) ?: 'dev');");
+    assertFlags('secret-fallback', 'config.php', "$key = \\env('API_TOKEN', 'dev');");
+    assertFlags('secret-fallback', 'page.phtml', "<?= sign(env('API_TOKEN', 'dev')) ?>");
+    assertFlags('secret-fallback', 'config.php', "#[Pure] fn () => env('API_TOKEN', 'dev');");
+    for (const wrapped of [
+      ["$key = getenv('APP_SECRET')", "    ?: 'dev';"],
+      ["$key = getenv('APP_SECRET') ?:", "    'dev';"],
+    ]) {
+      assert.ok(ruleIds('config.php', wrapped).includes('secret-fallback'));
+    }
+  });
+  test('leaves PHP reads without a public fallback alone (#906)', () => {
+    for (const code of [
+      "env('JWT_SECRET')",
+      "env('JWT_SECRET', '')",
+      "env('JWT_SECRET', null)",
+      "env('TOKEN_TTL', '60')",
+      "env('JWT_SECRET', $default)",
+      "env('JWT_SECRET', env('OLD_SECRET'))",
+      'env(\'JWT_SECRET\', "$prefix-key")',
+      'env(\'JWT_SECRET\', "{$config->secret}")',
+      "getenv('JWT_SECRET') ?: null",
+      "getenv('JWT_SECRET') ?: throw new RuntimeException('JWT_SECRET is not set')",
+      "getenv('JWT_SECRET') ?: `read-secret`",
+      // PHP reads the second argument as local_only, and false ?? 'dev' is false.
+      "getenv('JWT_SECRET', 'dev')",
+      "getenv('JWT_SECRET') ?? 'dev'",
+      "$_ENV['JWT_SECRET'] ?? ''",
+      // A request header, not a variable of the server.
+      "$_SERVER['HTTP_X_API_TOKEN'] ?? 'none'",
+      "$this->env('JWT_SECRET', 'dev')",
+      "Settings::env('JWT_SECRET', 'dev')",
+      "env('JWT_SECRET', 'changeme')",
+    ]) {
+      assertClean('secret-fallback', 'config.php', `$value = ${code};`);
+    }
+  });
+  test('leaves PHP comments, messages and tests that name a fallback alone (#906)', () => {
+    assertClean('secret-fallback', 'config.php', "// env('JWT_SECRET', 'dev')");
+    assertClean('secret-fallback', 'config.php', "# env('JWT_SECRET', 'dev')");
+    assertClean('secret-fallback', 'config.php', "load(); // was env('JWT_SECRET', 'dev')");
+    assertClean('secret-fallback', 'config.php', "load(); # was env('JWT_SECRET', 'dev')");
+    assertClean('secret-fallback', 'config.php', "load(/* env('JWT_SECRET', 'dev') */);");
+    assertClean('secret-fallback', 'config.php', 'fail("do not write env(\'JWT_SECRET\', \'dev\')");');
+    assertClean('secret-fallback', 'tests/AuthTest.php', "$key = env('JWT_SECRET', 'dev');");
   });
   test('flags process.env destructuring defaults and leaves non-defaults and other objects alone (#427)', () => {
     assertFlags('secret-fallback', 'a.js', "const { JWT_SECRET = 'dev' } = process.env;");

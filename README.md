@@ -137,7 +137,7 @@ on the [GitHub Marketplace](https://github.com/marketplace/actions/slop-check).
 | --- | --- | --- |
 | `paths` | empty | Path or glob inside the repository to check, one per line or comma separated. Relative paths are read from `working-directory`, giving each package in a monorepo its own score and `max-score`. Brace lists such as `{a,b}` and a leading `!` are not supported and fail the job. Empty checks the whole repository. The PR comment and job summary identify the selected paths, working directory and config, including when the check fails. |
 | `scope` | `diff` | What to check. `diff` checks the changes since the base, as on a pull request. `all` checks every tracked file, which a `schedule` or `workflow_dispatch` run needs, since there is no diff there. |
-| `base` | empty | With `scope: diff`, the branch name, tag or commit to compare with, for every event, such as `release` for a fix on a release branch. The changes since its merge base with the checked out commit are checked, so a run on the base itself has nothing to check. A branch name is looked up on `origin` first. A name that is not in the clone fails the job, and so does `base` with `scope: all`. Empty keeps the base of the event. Needs v1.13.0 or later. |
+| `base` | empty | With `scope: diff`, the branch name, tag or commit to compare with, for every event, such as `release` for a fix on a release branch. A full ref such as `refs/heads/release` works too. The changes since its merge base with the checked out commit are checked, so a run on the base itself has nothing to check. A branch name is looked up on `origin` first. A name that is not in the clone fails the job, and so does `base` with `scope: all`. Empty keeps the base of the event. Needs v1.13.0 or later. |
 | `ignore-whitespace` | `false` | With `scope: diff`, ignore whitespace-only edits, like `--ignore-whitespace`. Leave it off for whitespace-sensitive changes. Enabling it with `scope: all` is an error. Needs v1.13.0 or later. |
 | `baseline` | empty | With `scope: all`, hide findings recorded in this file relative to the repository root. An empty input uses `baseline` from `.slopcheckrc.json`. A missing file or a path outside the repository fails the job. Needs v1.8.0 or later. |
 | `max-score` | empty | Fail the job when the score is above this whole number from 0 to 100. An empty input uses `maxScore` from `.slopcheckrc.json` if set. With neither limit set, scores do not fail the job. |
@@ -192,7 +192,9 @@ exit 2 and asks for `scope: all` instead of passing with nothing checked. The `b
 replaces all of these.
 
 On a pull request, when the diff changes `.slopcheckrc.json` or a file it extends, the Action
-prints a warning and adds one line to the comment and job summary. The score and gates do not change.
+prints a warning and adds one line to the comment and job summary. It does the same when the diff adds entries to
+the baseline that the job reads with `scope: all`. A baseline that only loses entries gives no warning. The score and
+gates do not change.
 
 ### Under `pull_request_target`
 
@@ -256,6 +258,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `debug-leftover` | medium | `debugger`, `console.log('user:', user)`, `breakpoint()`, `ipdb.set_trace()`, `dbg!`, `binding.pry`, `binding.break`, `var_dump()`, `print(f"{x=}")` |
 | `type-escape` | medium | `as any`, `: any`, `Promise<any>`, `as unknown as T`, `@ts-ignore`, `@ts-nocheck`, bare `# type: ignore`, `# pyright: ignore` or `# ty: ignore` |
 | `lint-escape` | low | Bare `eslint-disable`, `biome-ignore lint:`, `oxlint-disable`, `deno-lint-ignore`, `# noqa`, `# flake8: noqa`, `# ruff: noqa`, `# pylint: disable=all`, `# pylint: disable-next=all`, `# pylint: skip-file`, `//nolint`, `@SuppressWarnings("all")`, `@Suppress("ALL")`, `#pragma warning disable`, `# rubocop:disable all`, `// swiftlint:disable all`, `# mypy: ignore-errors`, `#![allow(warnings)]`, `#[allow(clippy::all)]`, `phpcs:disable`, `@phpstan-ignore-line` |
+| `unexplained-ignore` | low | A `slop-check-ignore` marker with no reason after `--`. **Off by default.** |
 | `change-history-comment` | medium | `// Updated to use ...`, `// Added error handling` |
 | `pointer-comment` | medium | `// <-- add this line`, `# <-- CHANGED`, `// ← fixed`, `// 👈 new` |
 | `filepath-comment` | medium | `// filepath: src/cart/total.js`, `# filepath: app/models/cart.py` |
@@ -266,7 +269,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `home-path` | medium | `'/home/jane/projects/shop/data.csv'`, `'/Users/jane/shop'`, `'C:\\Users\\jane\\shop'`, `file:///Users/jane/shop` |
 | `disclaimer-comment` | medium | `// In a real application you would ...`, `// This is a placeholder` and `// Simulate API call` outside tests |
 | `placeholder-value` | medium | `'your-api-key-here'`, `YOUR_API_KEY`, `REPLACE_ME`, unquoted YAML placeholders, and template blanks in Markdown and pull request text |
-| `secret-fallback` | medium | `process.env.JWT_SECRET \|\| 'secret'`, `os.environ.get('SECRET_KEY', 'x')`, `ENV.fetch('API_TOKEN', 'x')`, `${POSTGRES_PASSWORD:-postgres}` in JS, TS, Vue, Svelte, Python, Ruby, shell, YAML and Dockerfiles |
+| `secret-fallback` | medium | `process.env.JWT_SECRET \|\| 'secret'`, `os.environ.get('SECRET_KEY', 'x')`, `ENV.fetch('API_TOKEN', 'x')`, `env('JWT_SECRET', 'x')`, `${POSTGRES_PASSWORD:-postgres}` in JS, TS, Vue, Svelte, Python, Ruby, PHP, shell, YAML and Dockerfiles |
 | `restating-comment` | low | `// get user by id` above `getUserById(id)` |
 | `commented-out-code` | low | Two or more comment lines in a row that are all code |
 | `emoji-in-code` | low | Emoji in log calls and at the start of comments |
@@ -504,6 +507,10 @@ In Markdown-style code fences and RST or AsciiDoc literal examples, file and blo
 A next-line, file or block marker must start a line or follow a comment opener (`//`, `/*`, `*`, `#`, `--`, `<!--`, or `;` at the start of a line), so prose that only names it does nothing, and `slop-check-ignore-startup` is not a marker. A longer string that holds a comment opener and then the marker still counts. Blocks do not nest: a second `-start` inside a block does nothing, and the first `-end` closes the block. A `-start` with no `-end` skips the rest of the file. The markers are read from the whole file, so a marker on an unchanged line counts; with `--stdin` only the diff's added lines are seen. When a file is skipped and nothing else is left to check, the report says how many files the marker skipped.
 
 A marker that hides a finding is counted in the report: `Markers hid 2 findings.` appears in the text and Markdown reports, and `--json` has the count in `suppressed`. A file marker with rule ids counts the findings it hides the same way. A whole-file marker with no rule ids skips the file instead; when other files are checked, the report says how many files file markers skipped, and `--json` has that count in `suppressedFiles`. The score and exit code do not change, and nothing is shown when the counts are 0.
+
+A reason goes after `--`, behind the rule ids: `slop-check-ignore-next-line debug-leftover -- kept for support`. Turn on
+the rule `unexplained-ignore` to require one on every line, next-line, file and start marker in a file. No marker hides this rule, and it also reads
+the files that a file marker skips. It does not read commit messages.
 
 A marker stays behind when the line it was for is fixed, and can hide a new finding one day. `slop-check --all --report-unused-ignores`
 lists every marker that hides no finding, and in a list of rule ids the ids that hide none. It prints the list with `--quiet` too:
@@ -838,7 +845,8 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --stdin                  read a unified diff from standard input
   --stdin-filename <path>  check one unsaved file from standard input
   --quiet                  print nothing when there are no findings
-  --stats                  summarize findings by rule and top 10 files (also with --json)
+  --show-source            print the flagged line under each finding, except a secret that a rule finds
+  --stats                  summarize findings by rule and top 10 files (also with --json or --format markdown)
   --json                   print JSON instead of text
   --badge                  print a README badge for this score
   --format <name>          print a report in gitlab, github, sarif, markdown or junit format
@@ -942,6 +950,12 @@ baseline not set
 `--quiet` prints nothing when a run has no findings, for example in a Git hook. Findings print as usual, and
 warnings and errors stay on stderr. It cannot be combined with `--json`, `--badge` or `--format`.
 
+`--show-source` prints the flagged line under each finding in a file, trimmed and cut to 100 characters. A line on
+which `secret-fallback` or `placeholder-value` finds something is never printed, also when a marker or the baseline
+hides that finding or the rule is off. Other secrets, such as a real key written into the code, are not recognized.
+It needs the text report: with `--json`, `--badge` or `--format`, add `--output`, and the line stays out of the saved
+report. Needs v1.13.0 or later.
+
 Use `slop-check --all --stats` to see where to start on a large codebase. In place of individual findings,
 the first table lists rules by finding count and shows how many distinct files each rule flagged.
 Commit findings count toward their rule only. The second table lists up to ten files by points, the sum of
@@ -951,8 +965,10 @@ or path order.
 The score, severity counts, exit codes and clean report stay the same. With `--stats --json`, you get the
 full `findings` list plus `stats.rules` (each with `rule`, `findings`, `files`) and `stats.files` (each with
 `file`, `findings`, `points`). A rule set to `"warn"` also has `warnings`, and the table shows the count after
-its name. Both arrays are empty on a clean run. Use `--stats` with text or JSON only.
-Needs v1.10.0 or later.
+its name. Both arrays are empty on a clean run. Use `--stats --format markdown` for the same short report in a
+merge request comment, or add `--output report.md` to save it while printing the text summary. Other formats
+and `--badge` do not support `--stats`.
+Text and JSON need v1.10.0 or later; Markdown needs v1.13.0 or later.
 
 `--fail-on <level>` (or `failOn` in the config) fails the run when any finding
 is at or above `high`, `medium` or `low`, whatever the score. A large pull

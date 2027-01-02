@@ -7,6 +7,20 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- `secret-fallback` checks PHP: `env('JWT_SECRET', 'x')`, `getenv('DB_PASSWORD') ?: 'x'`, `$_ENV['API_TOKEN'] ?? 'x'` and
+  `$_SERVER['API_TOKEN'] ?? 'x'`, so a score can go up
+  ([#1103](https://github.com/tisankanj/slop-check/pull/1103), [@DonFazen](https://github.com/DonFazen)).
+- With `scope: all`, the Action warns when a pull request adds entries to the baseline in use, in the log, the comment
+  and the job summary. The score and the gates do not change
+  ([#1114](https://github.com/tisankanj/slop-check/pull/1114), [@Nitjsefnie](https://github.com/Nitjsefnie)).
+- New option `--show-source` prints the flagged line under each finding in the text report. A line with a
+  `secret-fallback` or `placeholder-value` finding is never printed, also when the rule is off
+  ([#1121](https://github.com/tisankanj/slop-check/pull/1121), [@Nitjsefnie](https://github.com/Nitjsefnie)).
+- New rule `unexplained-ignore` (low weight, off by default) reports a `slop-check-ignore` marker with no reason after
+  `--`, so a team can require one. No marker hides it, and it reads files that a file marker skips
+  ([#1145](https://github.com/tisankanj/slop-check/pull/1145), [@Nitjsefnie](https://github.com/Nitjsefnie)).
+- `--stats --format markdown` prints the rule and file tables in a Markdown report, also with `--output`
+  ([#1148](https://github.com/tisankanj/slop-check/pull/1148), [@sunxiuguo](https://github.com/sunxiuguo)).
 - New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
   removes more `it(`, `test(` or `def test_` lines than it adds, so a score can go up. The finding has no
   line number. `--all` stays quiet
@@ -30,6 +44,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - New Action input `base`: with `scope: diff`, compare with this branch, tag or commit on every event, so a fix on a
   release branch is no longer scored together with the whole branch
   ([#1101](https://github.com/tisankanj/slop-check/pull/1101), [@Nitjsefnie](https://github.com/Nitjsefnie)).
+  A full ref such as `refs/heads/release` works too
+  ([#1176](https://github.com/tisankanj/slop-check/pull/1176), [@aslanidisdim-art](https://github.com/aslanidisdim-art)).
 - New Action input `ignore-whitespace`: with `true`, old findings on lines that were only reindented are not reported
   ([#1076](https://github.com/tisankanj/slop-check/pull/1076), [@GodBoii](https://github.com/GodBoii)).
 - A `slop-check-pre-push` hook checks the pushed range, including its commit messages, instead of the staging area.
@@ -57,6 +73,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- With `stats: true`, the Action no longer says that the job summary lists the findings left out of the annotations.
+  It now points to `stats: false`
+  ([#1208](https://github.com/tisankanj/slop-check/pull/1208), [@cigdemsehitoglu](https://github.com/cigdemsehitoglu)).
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer

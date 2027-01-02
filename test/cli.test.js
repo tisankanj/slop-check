@@ -32,7 +32,7 @@ test('--version prints the package version', () => {
 test('--help lists every flag', () => {
   const { stdout, code } = run(tmpdir(), ['--help']);
   assert.equal(code, 0);
-  for (const flag of ['--staged', '--pre-push', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--prune-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
+  for (const flag of ['--staged', '--pre-push', '--ignore-whitespace', '--all', '--baseline', '--update-baseline', '--prune-baseline', '--report-unused-ignores', '--fail-on-unused-ignores', '--stdin', '--stdin-filename', '--commit-msg', '--quiet', '--show-source', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--strict-config', '--ignore', '--list-rules', '--init', '--print-config', '--explain', '--no-color', '--help', '--version', '--rule', '--skip-rule']) {
     assert.ok(stdout.includes(flag), flag);
   }
 });
@@ -77,12 +77,134 @@ test('--all --stats replaces the details and keeps the score, counts and gates',
   assert.deepEqual(stats.files, [{ file: 'b.js', findings: 1, points: 5 }]);
 });
 
+test('--all --stats --format markdown keeps summary tables and limits', (t) => {
+  const dir = makeDirtyBranch(t);
+  const args = ['--all', '--stats', '--format', 'markdown'];
+  const summary = run(dir, args);
+  assert.equal(summary.code, 0, summary.stderr);
+  assert.match(summary.stdout, /^### Slop score:/);
+  assert.match(summary.stdout, /^Rule +Findings +Files$/m);
+  assert.match(summary.stdout, /^empty-catch +1 +1$/m);
+  assert.match(summary.stdout, /^File +Findings +Points$/m);
+  assert.match(summary.stdout, /^b\.js +1 +5$/m);
+  assert.doesNotMatch(summary.stdout, /^ {2}line 3/m);
+
+  const limited = [...args, '--max-score', '0', '--fail-on', 'high'];
+  const markdown = run(dir, limited);
+  const plain = run(dir, ['--all', '--format', 'markdown', '--max-score', '0', '--fail-on', 'high']);
+  assert.equal(markdown.code, plain.code);
+  assert.equal(markdown.code, 1);
+  assert.equal(markdown.stderr, plain.stderr);
+  assert.equal(run(dir, [...limited, '--exit-zero']).code, 0);
+});
+
+test('--stats Markdown can be written to --output with the text summary on stdout', (t) => {
+  const dir = makeDirtyBranch(t);
+  const output = join(makeTempDir(t, 'slop-check-reports-'), 'stats.md');
+  const args = ['--all', '--stats', '--max-score', '0'];
+  const markdown = run(dir, [...args, '--format', 'markdown']);
+  const text = run(dir, args);
+  const written = run(dir, [...args, '--format', 'markdown', '--output', output]);
+  assert.equal(written.code, 1, written.stderr);
+  assert.equal(written.stdout, text.stdout);
+  assert.equal(written.stderr, text.stderr);
+  assert.equal(readFileSync(output, 'utf8'), markdown.stdout);
+});
+
+test('--stats Markdown keeps the clean report', (t) => {
+  const dir = makeRepo(t);
+  const plain = run(dir, ['--all', '--format', 'markdown']);
+  const summary = run(dir, ['--all', '--stats', '--format', 'markdown']);
+  assert.equal(summary.code, 0, summary.stderr);
+  assert.equal(summary.stdout, plain.stdout);
+});
+
 test('--stats rejects output formats without a stats report', () => {
-  for (const args of [['--badge'], ['--format', 'github']]) {
+  for (const args of [['--badge'], ['--format', 'github'], ['--format', 'gitlab'], ['--format', 'sarif'], ['--format', 'junit']]) {
     const result = run(tmpdir(), ['--stats', ...args]);
     assert.equal(result.code, 2);
     assert.match(result.stderr, /--stats cannot be combined/);
   }
+});
+
+// The source lines of a report, without the indent.
+const sourceRows = (stdout) => stdout.split('\n').filter((row) => /^ {6}\S/.test(row)).map((row) => row.trim());
+
+test('--show-source prints the flagged line under each finding and keeps it out of other reports (#658)', (t) => {
+  const dir = makeRepo(t);
+  const long = `console.log('a:', user, '${'é'.repeat(200)}');`;
+  commitFile(dir, 'a.js', `const user = load();\n\tconsole.log('zebra:',\tuser);\n${long}\n`);
+  const plain = run(dir, ['--all']);
+  const shown = run(dir, ['--all', '--show-source']);
+  assert.match(shown.stdout, /^ {3}2 {2}debug-leftover +Debug output left behind\.\n {6}console\.log\('zebra:', user\);$/m);
+  assert.deepEqual(sourceRows(shown.stdout), ["console.log('zebra:', user);", `${long.slice(0, 99)}…`]);
+  assert.equal(shown.stdout.split('\n').filter((row) => !/^ {6}\S/.test(row)).join('\n'), plain.stdout);
+
+  for (const report of [['--json'], ['--format', 'markdown'], ['--format', 'sarif']]) {
+    const args = ['--all', '--show-source', '--output', 'report.txt', ...report];
+    assert.deepEqual(sourceRows(run(dir, args).stdout), sourceRows(shown.stdout));
+    assert.doesNotMatch(readFileSync(join(dir, 'report.txt'), 'utf8'), /zebra:/);
+    assert.match(run(dir, args.filter((arg) => arg !== '--output' && arg !== 'report.txt')).stderr, /--show-source needs the text report/);
+  }
+  assert.match(run(dir, ['--all', '--show-source', '--stats']).stderr, /--show-source cannot be combined with --stats/);
+  run(dir, ['--all', '--show-source', '--update-baseline', 'known.json']);
+  assert.doesNotMatch(readFileSync(join(dir, 'known.json'), 'utf8'), /zebra:/);
+});
+
+test('--show-source prints no line with a secret, also when that finding is hidden (#658)', (t) => {
+  const secret = "console.log('key:', process.env.API_KEY || 'hunter2-hunter2');";
+  const wrapped = "const key = process.env.API_KEY ||\n  'hunter2-hunter2'; console.log('key:', key);";
+  const placeholder = "const key = 'your-api-key-here'; console.log('key:', key);";
+  const files = {
+    'plain.js': `${secret}\n`,
+    'marker.js': `// slop-check-ignore-next-line secret-fallback -- a sample\n${secret}\n`,
+    'wrapped.js': `${wrapped}\n`,
+    'blank.js': `${placeholder}\n`,
+  };
+  const dir = makeRepo(t);
+  for (const [file, text] of Object.entries(files)) commitFile(dir, file, text);
+  commitFile(dir, 'ok.js', "console.log('fine:', value);\n");
+  const check = (...args) => {
+    const { stdout } = run(dir, ['--all', '--show-source', ...args]);
+    for (const file of Object.keys(files)) assert.ok(stdout.includes(`${file}\n`), `${file} has a finding`);
+    assert.deepEqual(sourceRows(stdout), ["console.log('fine:', value);"]);
+  };
+  check();
+  // A baseline that knows the secret alone hides its finding, and the line stays out.
+  run(dir, ['--all', '--update-baseline', 'known.json']);
+  const known = JSON.parse(run(dir, ['--all', '--json']).stdout).findings;
+  assert.ok(known.some((finding) => finding.rule === 'secret-fallback'));
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"rules":{"debug-leftover":"off","placeholder-value":"off"}}');
+  run(dir, ['--all', '--update-baseline', 'known.json']);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{}');
+  check('--baseline', 'known.json');
+  // A rule that does not run still keeps its line out.
+  check('--rule', 'debug-leftover');
+  // A "warn" finding is a copy of the first one.
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"rules":{"debug-leftover":"warn","secret-fallback":"warn"}}');
+  check();
+});
+
+test('--show-source prints no secret next to a bare marker or two lines below the call (#658, #695)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, '.slopcheckrc.json', '{"rules":{"unexplained-ignore":"on"}}');
+  commitFile(dir, 'a.js', "const key = process.env.API_KEY || 'hunter2-hunter2'; // slop-check-ignore\n");
+  commitFile(dir, 'skipped.js', "// slop-check-ignore-file\nconst key = process.env.API_KEY || 'hunter2-hunter2'; // slop-check-ignore\n");
+  commitFile(dir, 'long.js', `const key = process.env.API_KEY || 'hunter2-hunter2'; /* slop-check-ignore */ // ${'x'.repeat(1000)}\n`);
+  commitFile(dir, 'a.py', 'key = os.environ.get(\n    "API_KEY",\n    "hunter2-hunter2"); breakpoint()\n');
+  const { stdout } = run(dir, ['--all', '--show-source']);
+  for (const row of ['a.js\n   1  unexplained-ignore', 'long.js\n   1  unexplained-ignore', '   3  debug-leftover']) assert.ok(stdout.includes(row), row);
+  assert.deepEqual(sourceRows(stdout), ['// slop-check-ignore-file']);
+});
+
+test('--show-source writes no control character and no workflow command of a line (#658)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'a.js', "console.log('a:', value); // \x1b[31mred\u202e\x07.\n");
+  commitFile(dir, 'b.js', "::error::x; console.log('b:', value);\nconsole.log('b:', value); // ##[error]\n");
+  const { stdout } = run(dir, ['--all', '--show-source', '--rule', 'debug-leftover']);
+  assert.match(stdout, /^b\.js\n {3}1 {2}debug-leftover .*\n {3}2 {2}debug-leftover /m);
+  assert.deepEqual(sourceRows(stdout), ["console.log('a:', value); //  [31mred  ."]);
+  assert.doesNotMatch(stdout, /\x1b|\x07|\u202e|::error|##\[/);
 });
 
 test('--list-rules lists every rule with weight and status', () => {
@@ -2548,6 +2670,15 @@ test('--print-config explains files outside a sparse checkout from the index (#9
     assert.equal(code, 0, stderr);
     assert.equal(stdout.split('\n')[0], `${name} ${reason}`);
   }
+});
+
+test('--print-config says that a file marker does not hide unexplained-ignore (#695)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"rules":{"unexplained-ignore":"on"}}');
+  writeFileSync(join(dir, 'a.js'), '// slop-check-ignore-file unexplained-ignore\n');
+  assert.match(run(dir, ['--print-config', 'a.js']).stdout, /^on +unexplained-ignore +rules of \.slopcheckrc\.json$/m);
+  writeFileSync(join(dir, 'a.js'), '// slop-check-ignore-file\n');
+  assert.match(run(dir, ['--print-config', 'a.js']).stdout, /^a\.js is not checked: slop-check-ignore-file in the file, only unexplained-ignore reads it\n/);
 });
 
 test('--print-config lists each rule with the setting that decides it (#385)', (t) => {

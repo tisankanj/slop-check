@@ -27,7 +27,7 @@ export function tagWarnings(findings, warned) {
   if (warned.size === 0) {
     return findings;
   }
-  return findings.map((finding) => (warned.has(finding.rule) ? attachLineText({ ...finding, level: 'warn' }, finding.lineText) : finding));
+  return findings.map((finding) => (warned.has(finding.rule) ? attachLineText({ ...finding, level: 'warn' }, finding.lineText, finding.hasSecret) : finding));
 }
 
 // The added lines at the top of the file. A hunk further down says nothing about the header.
@@ -518,14 +518,15 @@ export function runCheck(options) {
       const allLines = notebook.files.flatMap((cell) => markerContext(cell.path, cell.lines).lines);
       // A file marker in one cell counts for the whole notebook, as it does for a source file.
       const ignored = ignoredRulesForFile(allLines, knownRuleIds);
-      if (ignored === 'all') {
+      const isSkipped = ignored === 'all';
+      if (isSkipped) {
         ignoredFiles += 1;
         suppressedFiles += 1;
-        continue;
+        if (!fileEnabled.has('unexplained-ignore')) continue;
       }
       const cells = file.baseCells ? changedCells(notebookParts, file.baseCells) : notebookParts;
       if (file.baseCells && cells.length === 0) continue;
-      checkedFiles.push({ path: file.path, lines: cells.flatMap((cell) => cell.lines) });
+      if (!isSkipped) checkedFiles.push({ path: file.path, lines: cells.flatMap((cell) => cell.lines) });
       for (const cell of cells) {
         for (const finding of checkFile({ ...cell, fileIgnored: ignored }, fileEnabled, baseline, file.path, stats, customRules)) {
           findings.push(attachLineText({
@@ -533,7 +534,7 @@ export function runCheck(options) {
             file: file.path,
             cell: cell.cell,
             ...(fileWarned.has(finding.rule) && { level: 'warn' }),
-          }, finding.lineText));
+          }, finding.lineText, finding.hasSecret));
         }
       }
       continue;
@@ -556,14 +557,16 @@ export function runCheck(options) {
     // Without the whole file (--stdin) a fence opened above the diff is unseen, so Markdown fences are unknown.
     const fenceKnown = wholeFile !== null || options.mode === 'all';
     const markers = markerContext(file.path, wholeFile || file.lines, fenceKnown, languages);
-    if (ignoredRulesForFile(markers.lines, knownRuleIds) === 'all') {
+    const isSkipped = ignoredRulesForFile(markers.lines, knownRuleIds) === 'all';
+    if (isSkipped) {
       ignoredFiles += 1;
       suppressedFiles += 1;
-      continue;
+      // No marker hides this rule, so the lines of a skipped file are read for it alone.
+      if (!fileEnabled.has('unexplained-ignore')) continue;
     }
     const sourceLines = tracksMultilineStrings(ruleExtension) || hasStringBlocks(ruleExtension) ? wholeFile : null;
     const fileWarned = hasOverrides ? warnRules(config, file.path) : warned;
-    checkedFiles.push(file);
+    if (!isSkipped) checkedFiles.push(file);
     findings.push(...tagWarnings(
       checkFile({ ...file, languages, sourceLines, markerLines: wholeFile, markerContext: markers, fenceKnown, npmScripts }, fileEnabled, baseline, file.path, stats, customRules),
       fileWarned,
