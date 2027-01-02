@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- With `scope: all`, the Action warns when a pull request adds entries to the baseline in use, in the log, the comment
+  and the job summary. The score and the gates do not change.
 - New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
   removes more `it(`, `test(` or `def test_` lines than it adds, so a score can go up. The finding has no
   line number. `--all` stays quiet
