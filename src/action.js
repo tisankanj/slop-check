@@ -141,7 +141,8 @@ function usesDefaultBranchBase(eventName, event) {
 }
 
 function findBranchRef(root, name) {
-  for (const candidate of [`origin/${name}`, name]) {
+  const branchName = name.replace(/^refs\/heads\//, '');
+  for (const candidate of [`origin/${branchName}`, branchName]) {
     if (commitExists(root, candidate)) {
       return candidate;
     }

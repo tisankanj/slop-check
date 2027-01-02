@@ -22,6 +22,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `--stats --format markdown` prints the rule and file tables in a Markdown report, including with `--output`.
   ([#1148](https://github.com/tisankanj/slop-check/pull/1148), [@sunxiuguo](https://github.com/sunxiuguo)).
 
+
+### Fixed
+- Accept full `refs/heads/...` refs in the `base` input by stripping the `refs/heads/` prefix before resolving `origin/<name>` or `<name>`.
 - New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
   removes more `it(`, `test(` or `def test_` lines than it adds, so a score can go up. The finding has no
   line number. `--all` stays quiet
