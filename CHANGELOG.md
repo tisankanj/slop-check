@@ -58,7 +58,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Fixed
 
 - An absolute `--path` or Node API `paths` entry through a symlink to the checkout now selects the same files
-  as the corresponding relative path.
+  as the corresponding relative path
+  ([#1210](https://github.com/tisankanj/slop-check/pull/1210), [@manjunath-2007](https://github.com/manjunath-2007)).
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer
