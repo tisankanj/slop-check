@@ -5,12 +5,6 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
-### Fixed
-
-- Files in `integration-tests/`, `e2e-tests/`, `unit-tests/` and `unittests/` folders are test files, so they no longer get
-  product-code findings such as `debug-leftover`. `integration_tests/` stays product code
-  ([#1198](https://github.com/tisankanj/slop-check/issues/1198)).
-
 ### Added
 
 - New option `--hook claude` runs slop-check as a Claude Code hook without a wrapper script: over a limit it exits `2`
@@ -86,6 +80,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- Files in `integration-tests/`, `e2e-tests/`, `unit-tests/` and `unittests/` folders are test files, so they no longer get
+  product-code findings such as `debug-leftover`. `integration_tests/` stays product code
+  ([#1218](https://github.com/tisankanj/slop-check/pull/1218), [@jay23606](https://github.com/jay23606)).
 - With `--path`, the first line of the report names the paths, as in `all tracked files in packages/api` or
   `changes since origin/main in packages/api`, in text and Markdown. The Action comment keeps them in its
   `Checked:` line only
