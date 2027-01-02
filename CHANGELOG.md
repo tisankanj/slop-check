@@ -73,6 +73,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- The GitHub Actions annotations example now checks out the base branch and its history before running the CLI.
+
 - With `stats: true`, the Action no longer says that the job summary lists the findings left out of the annotations.
   It now points to `stats: false`
   ([#1208](https://github.com/tisankanj/slop-check/pull/1208), [@cigdemsehitoglu](https://github.com/cigdemsehitoglu)).
