@@ -182,7 +182,7 @@ test('text report says when files were skipped by slop-check-ignore-file (#49)',
 
 test('json report has the documented keys', () => {
   const parsed = JSON.parse(formatJson(RESULT));
-  assert.deepEqual(Object.keys(parsed), ['score', 'label', 'maxScore', 'maxFindings', 'maxWarnings', 'failOn', 'passed', 'base', 'mode', 'files', 'skippedLarge', 'skippedBinary', 'suppressedFiles', 'suppressed', 'addedLines', 'findings']);
+  assert.deepEqual(Object.keys(parsed), ['score', 'label', 'maxScore', 'maxFindings', 'maxWarnings', 'failOn', 'passed', 'base', 'baseMissing', 'mode', 'files', 'skippedLarge', 'skippedBinary', 'suppressedFiles', 'suppressed', 'addedLines', 'findings']);
   assert.equal(parsed.maxScore, null);
   assert.equal(parsed.failOn, null);
   assert.equal(parsed.passed, true);

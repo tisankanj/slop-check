@@ -48,6 +48,7 @@ export interface CheckResult {
   failOn: Severity | null;
   passed: boolean;
   base: string | null;
+  baseMissing?: boolean;
   range?: string;
   mode: NonNullable<CheckOptions['mode']>;
   files: number;

@@ -571,6 +571,7 @@ export function jsonFields(result, options = {}) {
     failOn,
     passed,
     base: result.base,
+    baseMissing: result.mode === 'branch' ? result.baseMissing ?? false : undefined,
     range: result.range,
     mode: result.mode,
     files: result.files,
