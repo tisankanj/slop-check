@@ -85,6 +85,38 @@ test('--stats rejects output formats without a stats report', () => {
   }
 });
 
+test('--init, --list-rules and --explain reject extra options and bases', (t) => {
+  const dir = makeRepo(t);
+  for (const [args, extra] of [
+    [['--init', '--max-score', '10', '--fail-on', 'low', 'main'], '--max-score'],
+    [['--list-rules', '--all', '--max-score', 'abc'], '--all'],
+    [['--explain', 'em-dash', '--staged', '--format', 'nonsense'], '--staged'],
+    [['--init', '--json'], '--json'],
+    [['--explain', 'em-dash', '--json'], '--json'],
+    [['--init', '--list-rules'], '--list-rules'],
+    [['--init', '--explain', 'em-dash'], '--explain'],
+    [['--list-rules', '--explain', 'em-dash'], '--explain'],
+    [['--init', 'main'], 'a base'],
+    [['--list-rules', 'main'], 'a base'],
+    [['--explain', 'em-dash', 'main'], 'a base'],
+  ]) {
+    const { code, stdout, stderr } = run(dir, args);
+    assert.equal(code, 2, args.join(' '));
+    assert.equal(stdout, '');
+    assert.equal(stderr.trim(), `slop-check: ${args[0]} cannot be used with ${extra}`);
+  }
+  assert.ok(!existsSync(join(dir, '.slopcheckrc.json')));
+});
+
+test('commands that run no check accept their own options', (t) => {
+  const dir = makeRepo(t);
+  const common = ['--no-color', '--strict-config'];
+  assert.equal(run(dir, ['--init', ...common]).code, 0);
+  const config = ['--config', '.slopcheckrc.json', ...common];
+  assert.equal(run(dir, ['--list-rules', '--json', ...config]).code, 0);
+  assert.equal(run(dir, ['--explain', 'em-dash', ...config]).code, 0);
+});
+
 test('--list-rules lists every rule with weight and status', () => {
   const { stdout } = run(tmpdir(), ['--list-rules']);
   const rows = stdout.trim().split('\n');
