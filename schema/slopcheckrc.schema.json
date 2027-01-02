@@ -35,7 +35,7 @@
     },
     "rules": {
       "$ref": "#/$defs/rules",
-      "description": "Enable or disable individual rules."
+      "description": "Enable or disable individual rules, or set their severity."
     },
     "customRules": {
       "type": "array",
@@ -180,7 +180,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Error swallowed. Log it, handle it, or let it throw."
         },
@@ -189,7 +192,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Remove the test focus so the other tests run too."
         },
@@ -198,7 +204,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Unfinished code pasted from a chat."
         },
@@ -207,7 +216,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Edit or conflict marker left in the file."
         },
@@ -216,7 +228,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Remove the Markdown code fence left in the source file."
         },
@@ -225,7 +240,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Citation marker pasted from a chat."
         },
@@ -234,7 +252,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Remove the chat tool tracking tag from the link."
         },
@@ -243,7 +264,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Model control tag left in the file."
         },
@@ -252,7 +276,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "This test cannot fail, so it checks nothing."
         },
@@ -261,7 +288,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Restore the deleted test, or remove the code it covered."
         },
@@ -270,7 +300,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "This try/catch does nothing. Remove it."
         },
@@ -279,7 +312,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Debug output left behind."
         },
@@ -288,7 +324,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "The type checker was silenced instead of satisfied."
         },
@@ -297,7 +336,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Linter silenced without naming a rule. Name the rule or fix the warning."
         },
@@ -306,7 +348,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Give this ignore marker a reason after two dashes."
         },
@@ -315,7 +360,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Comments describe the code, not your edit. Put history in the commit."
         },
@@ -324,7 +372,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Remove the pointer comment marking an edit from a chat answer."
         },
@@ -333,7 +384,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Remove the pasted filepath header comment."
         },
@@ -342,7 +396,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "The AI is talking to you, not to the next reader."
         },
@@ -351,7 +408,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "A chat reply was pasted into the docs."
         },
@@ -360,7 +420,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "This npm script is not in package.json. Add it or fix the command."
         },
@@ -369,7 +432,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Link or path into a chat sandbox."
         },
@@ -378,7 +444,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Path into a local home folder. Use a relative path or an environment variable."
         },
@@ -387,7 +456,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "If it matters in production, do it now or open an issue."
         },
@@ -396,7 +468,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Placeholder value left in real code."
         },
@@ -405,7 +480,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Secret read from the environment with a public literal fallback."
         },
@@ -414,7 +492,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Comment repeats the next line. Say why, or delete it."
         },
@@ -423,7 +504,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Commented-out code. Delete it, Git keeps the old version."
         },
@@ -432,7 +516,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Emoji in code or logs."
         },
@@ -441,7 +528,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "The em dash is the best-known sign of unedited AI text."
         },
@@ -450,7 +540,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Marketing words where plain words would do."
         },
@@ -459,7 +552,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Remove the pasted chat reply from the commit message."
         },
@@ -468,7 +564,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ],
           "description": "Tool credit in the commit message."
         }
@@ -479,7 +578,10 @@
           "enum": [
             "on",
             "off",
-            "warn"
+            "warn",
+            "high",
+            "medium",
+            "low"
           ]
         }
       }

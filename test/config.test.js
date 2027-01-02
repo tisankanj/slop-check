@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { matchGlob, loadConfig, loadConfigFile, enabledRules, warnRules, isIgnored, customRulesOf, KNOWN_KEYS, ALLOWED_KEYS } from '../src/config.js';
+import { matchGlob, loadConfig, loadConfigFile, enabledRules, findingSettings, warnRules, isIgnored, customRulesOf, KNOWN_KEYS, ALLOWED_KEYS } from '../src/config.js';
 import { RULES } from '../src/rules.js';
 import { makeTempDir } from './helpers.js';
 
@@ -409,7 +409,7 @@ test('overrides validation warns on malformed entries and keeps valid rules', (t
   assert.ok(config.warnings.some((w) => /overrides\[2\]/.test(w) && /"files"/.test(w)));
   assert.ok(config.warnings.some((w) => /overrides\[3\]/.test(w) && /"rules"/.test(w)));
   assert.ok(config.warnings.some((w) => /unknown rule "nope"/.test(w)));
-  assert.ok(config.warnings.some((w) => /rule "buzzword".*"on", "off" or "warn"/.test(w)));
+  assert.ok(config.warnings.some((w) => /rule "buzzword".*"on", "off", "warn", "high", "medium" or "low"/.test(w)));
   assert.ok(config.warnings.some((w) => /unknown key "file".*Did you mean "files"\?/.test(w)));
 
   // Valid rules in partially invalid entries still take effect.
@@ -501,7 +501,7 @@ test('JSON Schema stays in sync with KNOWN_KEYS, ALLOWED_KEYS and RULES (#280)',
   assert.deepEqual(schemaRuleIds, expectedRuleIds);
 
   for (const id of expectedRuleIds) {
-    assert.deepEqual(schema.$defs.rules.properties[id].enum, ['on', 'off', 'warn']);
+    assert.deepEqual(schema.$defs.rules.properties[id].enum, ['on', 'off', 'warn', 'high', 'medium', 'low']);
   }
 
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -540,7 +540,7 @@ test('JSON Schema accepts custom rule ids under rules and overrides (#944)', () 
   assert.equal(rulesSchema.additionalProperties, false);
   assert.deepEqual(rulesSchema.patternProperties[idPattern], {
     type: 'string',
-    enum: ['on', 'off', 'warn'],
+    enum: ['on', 'off', 'warn', 'high', 'medium', 'low'],
   });
 
   const validateSection = (config) => {
@@ -847,6 +847,49 @@ test('config accepts "warn" in rules and overrides without warnings (#283)', (t)
 
   assert.equal(enabledRules(config, 'docs/a.md').has('em-dash'), false);
   assert.deepEqual([...warnRules(config, 'docs/a.md')], ['empty-catch']);
+});
+
+test('config accepts a severity in rules, overrides and a base file (#644)', (t) => {
+  const dir = dirWithConfig(t, JSON.stringify({
+    extends: './base.json',
+    rules: { 'debug-leftover': 'high', 'em-dash': 'medium', 'no-fixme': 'low' },
+    overrides: [
+      { files: ['src/**'], rules: { 'debug-leftover': 'low', 'no-fixme': 'warn' } },
+      { files: ['docs/**'], rules: { 'debug-leftover': 'on', 'em-dash': 'off' } },
+    ],
+  }));
+  writeFileSync(join(dir, 'base.json'), JSON.stringify({
+    rules: { 'empty-catch': 'low', 'no-fixme': 'high' },
+    customRules: [{ id: 'no-fixme', pattern: 'FIXME', message: 'FIXME left' }],
+  }));
+  const config = loadConfig(dir);
+  assert.deepEqual(config.warnings, []);
+  assert.deepEqual(config.errors, []);
+  assert.equal(enabledRules(config).has('em-dash'), true);
+  assert.deepEqual([...warnRules(config)], []);
+
+  const settings = (path) => Object.fromEntries(findingSettings(config, path));
+  const top = { 'debug-leftover': { weight: 5 }, 'em-dash': { weight: 3 }, 'empty-catch': { weight: 1 }, 'no-fixme': { weight: 1 } };
+  assert.deepEqual(settings(), top);
+  assert.deepEqual(settings('src/a.js'), { ...top, 'debug-leftover': { weight: 1 }, 'no-fixme': { level: 'warn' } });
+  assert.deepEqual(settings('docs/a.md'), { 'empty-catch': { weight: 1 }, 'no-fixme': { weight: 1 } });
+  assert.deepEqual([...findingSettings({ ...config, onlyRules: ['em-dash'] }, 'src/a.js')], []);
+});
+
+test('an unknown rule value names every value that works (#644)', (t) => {
+  const values = '"on", "off", "warn", "high", "medium" or "low"';
+  const dir = dirWithConfig(t, JSON.stringify({
+    extends: './base.json',
+    rules: { 'em-dash': 'High' },
+    overrides: [{ files: ['src/**'], rules: { 'no-fixme': 'constructor' } }],
+  }));
+  writeFileSync(join(dir, 'base.json'), JSON.stringify({ customRules: [{ id: 'no-fixme', pattern: 'FIXME', message: 'FIXME left' }] }));
+  const config = loadConfig(dir);
+  assert.deepEqual(config.warnings, [
+    `rule "em-dash" in .slopcheckrc.json must be ${values}`,
+    `rule "no-fixme" in overrides[0] of .slopcheckrc.json must be ${values}`,
+  ]);
+  assert.deepEqual(config.rules, {});
 });
 
 test('config accepts "base", merges extends overrides, and rejects invalid values (#758)', (t) => {

@@ -16,6 +16,8 @@ export const ALLOWED_KEYS = ['$schema'];
 const OVERRIDE_KEYS = ['files', 'rules'];
 const CUSTOM_RULE_KEYS = ['id', 'pattern', 'message', 'help', 'url', 'weight', 'files', 'in', 'ignoreCase'];
 const WEIGHT_VALUES = { high: 5, medium: 3, low: 1 };
+const RULE_VALUES = ['on', 'off', 'warn', ...Object.keys(WEIGHT_VALUES)];
+const RULE_VALUES_TEXT = '"on", "off", "warn", "high", "medium" or "low"';
 const CUSTOM_RULE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const CUSTOM_RULE_IN = new Set(['code', 'comment', 'commit']);
 const MAX_BASE_FILES = 100;
@@ -224,7 +226,7 @@ function unknownRuleWarning(id, location, knownIds) {
 function readRules(rawRules, knownIds, warnings, location, deferUnknown = false) {
   const rules = {};
   for (const [id, value] of Object.entries(rawRules)) {
-    const validValue = value === 'on' || value === 'off' || value === 'warn';
+    const validValue = RULE_VALUES.includes(value);
     if (!knownIds.includes(id)) {
       if (deferUnknown) {
         if (validValue) {
@@ -237,7 +239,7 @@ function readRules(rawRules, knownIds, warnings, location, deferUnknown = false)
         warnings.push(unknownRuleWarning(id, location, knownIds));
       }
     } else if (!validValue) {
-      warnings.push(`rule "${id}" in ${location} must be "on", "off" or "warn"`);
+      warnings.push(`rule "${id}" in ${location} must be ${RULE_VALUES_TEXT}`);
     } else {
       rules[id] = value;
     }
@@ -631,7 +633,7 @@ function mergeConfigs(configs) {
         merged.warnings.push(item);
       } else if (knownIds.has(item.unknownRule)) {
         if (item.badValue !== undefined) {
-          merged.warnings.push(`rule "${item.unknownRule}" in ${item.location} must be "on", "off" or "warn"`);
+          merged.warnings.push(`rule "${item.unknownRule}" in ${item.location} must be ${RULE_VALUES_TEXT}`);
         }
       } else {
         if (item.target) {
@@ -1069,6 +1071,17 @@ export function enabledRules(config, path) {
 export function warnRules(config, path) {
   const settings = [...ruleSettings(config, path)];
   return new Set(settings.filter(([, { value }]) => value === 'warn').map(([id]) => id));
+}
+
+// What the config changes in the findings of a rule: `level` for "warn", `weight` for a severity.
+// A rule that keeps its own weight is not in the map.
+export function findingSettings(config, path) {
+  const changed = new Map();
+  for (const [id, { value }] of ruleSettings(config, path)) {
+    if (value === 'warn') changed.set(id, { level: 'warn' });
+    else if (Object.hasOwn(WEIGHT_VALUES, value)) changed.set(id, { weight: WEIGHT_VALUES[value] });
+  }
+  return changed;
 }
 
 // The place in the built-in list plus `ignore` of the pattern that leaves a path out, or -1. A later

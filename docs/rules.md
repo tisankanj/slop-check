@@ -4,7 +4,7 @@ Every rule looks at one added line, sometimes with the line right below it, and
 answers yes or no. `removed-test` is the exception: it counts test lines the diff
 adds and removes. Weights feed the score: high = 5, medium = 3, low = 1.
 
-Turn any rule on or off in `.slopcheckrc.json`:
+Turn any rule on or off, or give it another weight (`"high"`, `"medium"` or `"low"`), in `.slopcheckrc.json`:
 
 ```json
 { "rules": { "em-dash": "on", "restating-comment": "off" } }
