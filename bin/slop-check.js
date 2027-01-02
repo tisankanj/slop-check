@@ -366,6 +366,11 @@ function main() {
   if (flags.output !== undefined && runsNoCheck) {
     throw new SlopCheckError('--output only works with a check, not with --init, --list-rules or --explain');
   }
+  for (const name of ['baseline', 'update-baseline', 'prune-baseline']) {
+    if (flags[name] === '') {
+      throw new SlopCheckError(`--${name} needs a file`);
+    }
+  }
   // The report is written last, so it would replace the baseline this run reads or saves.
   const baselineFile = flags.baseline ?? flags['update-baseline'] ?? flags['prune-baseline'];
   if (flags.output !== undefined && baselineFile !== undefined && resolve(flags.output) === resolve(baselineFile)) {
