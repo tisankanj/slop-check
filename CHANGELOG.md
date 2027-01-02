@@ -5,6 +5,11 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Fixed
+
+- The `unknown base` error now suggests `origin/<base>` when that remote-tracking branch exists and names the config
+  file when `base` came from configuration ([#1173](https://github.com/tisankanj/slop-check/issues/1173)).
+
 ### Added
 
 - New rule `truncation-notice` (high weight, on by default) flags a line that is only the notice of a tool that left

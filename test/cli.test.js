@@ -767,6 +767,21 @@ test('positionals that are paths give a --path hint without changing base errors
   assert.equal(run(dir, ['--all', 'src']).stderr, 'slop-check: a base only works without --staged or --all\n');
 });
 
+test('unknown base hints at origin/<base> and names config file source', (t) => {
+  const dir = makeRepo(t);
+  git(dir, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
+
+  const cliOrigin = run(dir, ['develop']);
+  assert.equal(cliOrigin.code, 2);
+  assert.equal(cliOrigin.stderr, 'slop-check: unknown base "develop" (try "origin/develop")\n');
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), JSON.stringify({ base: 'release/2' }));
+  const fromConfig = run(dir, []);
+  assert.equal(fromConfig.code, 2);
+  assert.match(fromConfig.stderr, /unknown base "release\/2"/);
+  assert.match(fromConfig.stderr, /from "base" in \.slopcheckrc\.json/);
+});
+
 test('--ignore-whitespace skips reindentation in branch, staged and range diffs', (t) => {
   const dir = makeRepo(t);
   commitFile(dir, 'cart.js', 'console.log("debug");\n');
