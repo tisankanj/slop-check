@@ -227,6 +227,17 @@ function physicalPrefix(path, prefix = path) {
   return join(physicalPath(prefix), path.slice(prefix.length));
 }
 
+// Git gives the real folder of a checkout that is reached through a symlink. Inside the checkout nothing is
+// resolved, because Git lists a symlink there under its own name.
+function pathInCheckout(path, root) {
+  if (path === root || path.startsWith(root + sep)) return path;
+  let checkout = null;
+  for (let folder = path; dirname(folder) !== folder; folder = dirname(folder)) {
+    if (physicalPath(folder) === root) checkout = folder;
+  }
+  return checkout === null ? null : join(root, path.slice(checkout.length));
+}
+
 // The path from the repository root, so `ignore` and `overrides` match an absolute name, `./a.js` and a
 // name typed in a subfolder. The file may not exist yet, so its folder is what gets resolved.
 export function repoPathOf(name, root, cwd, flag) {
@@ -248,6 +259,8 @@ export function makePathFilter(root, cwd, paths = []) {
   const folder = physicalPath(cwd);
   const patterns = paths.map((value) => {
     const path = resolve(folder, value);
+    const inside = pathInCheckout(path, base);
+    if (inside !== null) return inside.split(sep).join('/');
     const wildcard = path.search(/[*?]/);
     const prefix = wildcard === -1 ? path : dirname(path.slice(0, wildcard + 1));
     return physicalPrefix(path, prefix).split(sep).join('/');
@@ -255,7 +268,8 @@ export function makePathFilter(root, cwd, paths = []) {
   // The root of a drive on Windows is `C:/`.
   if (patterns.some((pattern) => /^(?:[A-Za-z]:)?\/$/.test(pattern))) return () => true;
   return (path) => {
-    const target = (isAbsolute(path) ? physicalPrefix(resolve(path)) : join(base, path)).split(sep).join('/');
+    const file = resolve(base, path);
+    const target = (pathInCheckout(file, base) ?? physicalPrefix(file)).split(sep).join('/');
     return patterns.some((pattern) => globMatches(pattern, target) || globMatches(`${pattern}/**`, target));
   };
 }

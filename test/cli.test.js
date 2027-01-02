@@ -1579,6 +1579,21 @@ test('an absolute --path through a symlink selects the same files as a relative 
   }
 });
 
+test('--path keeps the name of a symlink inside the repository (#1122)', (t) => {
+  const repo = makeRepo(t);
+  const link = join(makeTempDir(t, 'slop-check-link-'), 'checkout');
+  symlinkSync(repo, link, process.platform === 'win32' ? 'junction' : 'dir');
+  mkdirSync(join(repo, 'real'));
+  commitFile(repo, 'real/a.js', 'debugger;\n');
+  symlinkSync(join(repo, 'real'), join(repo, 'alias'), process.platform === 'win32' ? 'junction' : 'dir');
+  const diff = '--- /dev/null\n+++ b/alias/b.js\n@@ -0,0 +1 @@\n+debugger;\n';
+  for (const path of ['alias', join(repo, 'alias'), join(link, 'alias')]) {
+    const fromDiff = run(repo, ['--stdin', '--json', '--path', path], {}, diff);
+    assert.deepEqual(JSON.parse(fromDiff.stdout).findings.map((f) => f.file), ['alias/b.js'], path);
+    assert.deepEqual(JSON.parse(run(repo, ['--all', '--json', '--path', path]).stdout).findings, [], path);
+  }
+});
+
 test('--path . at the repository root keeps every file', (t) => {
   const repo = makeRepo(t);
   mkdirSync(join(repo, 'packages/api'), { recursive: true });
