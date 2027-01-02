@@ -57,6 +57,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- A comment that starts with `!` in a `.properties` file is read, so a stub after it is reported and
+  `! slop-check-ignore-next-line` works. A `!` inside a value opens no comment, and neither does one in `.env`,
+  `.ini`, `.cfg` or `.conf`, so a score can go up
+  ([#1216](https://github.com/tisankanj/slop-check/pull/1216), [@brishabkc24](https://github.com/brishabkc24)).
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer
