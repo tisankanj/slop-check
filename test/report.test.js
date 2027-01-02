@@ -669,3 +669,33 @@ test('text report separates and aligns long custom rule ids (#905)', () => {
   const builtIn = formatText({ ...result, findings: result.findings.slice(0, 1) }, { color: false });
   assert.ok(builtIn.split('\n').includes('   1  ' + 'empty-catch'.padEnd(24) + 'Handle the error.'));
 });
+
+test('the header names the paths of --path, and says them once in the Action comment (#1186)', () => {
+  const header = (result, options) => formatText(result, { color: false, ...options }).split('\n')[0];
+  const all = { ...RESULT, mode: 'all', files: 1, addedLines: 1, findings: [RESULT.findings[0]] };
+  assert.equal(header({ ...all, paths: ['packages/api'] }), 'slop-check  all tracked files in packages/api  1 file, 1 line');
+  assert.equal(header({ ...all, paths: ['packages/api', 'packages/web'] }), 'slop-check  all tracked files in packages/api, packages/web  1 file, 1 line');
+  assert.equal(header({ ...RESULT, paths: ['packages/api'] }), 'slop-check  changes since origin/main in packages/api  2 files, 120 added lines');
+  assert.equal(header({ ...RESULT, range: 'v1..v2', paths: ['src'] }), 'slop-check  changes in v1..v2 in src  2 files, 120 added lines');
+  assert.equal(header({ ...RESULT, mode: 'staged', paths: ['src'] }), 'slop-check  staged changes in src  2 files, 120 added lines');
+  assert.equal(header({ ...RESULT, base: null, paths: ['src'] }), 'slop-check  uncommitted changes in src  2 files, 120 added lines');
+  assert.equal(header({ ...RESULT, base: null, baseMissing: true, paths: ['src'] }), 'slop-check  uncommitted changes in src (no base branch found)  2 files, 120 added lines');
+
+  // Without --path nothing changes, also when the list is there and empty.
+  assert.equal(header(all), 'slop-check  all tracked files  1 file, 1 line');
+  assert.equal(header({ ...all, paths: [] }), 'slop-check  all tracked files  1 file, 1 line');
+  assert.equal(header(RESULT), 'slop-check  changes since origin/main  2 files, 120 added lines');
+
+  // Markdown names them too: as they are inside the code block, escaped where the line is plain Markdown.
+  const odd = { ...all, paths: ['packages/[api]_*', '@team/web'] };
+  assert.match(formatMarkdown(odd), /^slop-check {2}all tracked files in packages\/\[api\]_\*, @team\/web {2}1 file, 1 line$/m);
+  const linked = formatMarkdown(odd, { linkBase: 'https://example.org/blob/main/' });
+  assert.match(linked, /^slop-check {2}all tracked files in packages\/&#91;api&#93;\\_\\\*, <span>@<\/span>team\/web {2}1 file, 1 line$/m);
+
+  // The Action has a `Checked:` line with the paths, so its header leaves them out.
+  for (const options of [{}, { linkBase: 'https://example.org/blob/main/' }, { maxBytes: 300 }, { stats: true }]) {
+    const comment = formatMarkdown({ ...all, paths: ['packages/api'] }, { ...options, checked: 'Checked: packages/api' });
+    assert.equal(comment.match(/packages\/api/g).length, 1, JSON.stringify(options));
+    assert.match(comment, /slop-check {2}all tracked files {2}1 file, 1 line/);
+  }
+});

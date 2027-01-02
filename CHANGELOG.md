@@ -86,6 +86,10 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- With `--path`, the first line of the report names the paths, as in `all tracked files in packages/api` or
+  `changes since origin/main in packages/api`, in text and Markdown. The Action comment keeps them in its
+  `Checked:` line only
+  ([#1224](https://github.com/tisankanj/slop-check/pull/1224), [@brishabkc24](https://github.com/brishabkc24)).
 - With `stats: true`, the Action no longer says that the job summary lists the findings left out of the annotations.
   It now points to `stats: false`
   ([#1208](https://github.com/tisankanj/slop-check/pull/1208), [@cigdemsehitoglu](https://github.com/cigdemsehitoglu)).
