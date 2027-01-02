@@ -75,6 +75,7 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- The Action's annotation hint now points to `stats: false` when `stats: true` hides the omitted findings behind summary tables ([#1208](https://github.com/tisankanj/slop-check/pull/1208), [@cigdemsehitoglu](https://github.com/cigdemsehitoglu)).
 - `debug-leftover` no longer flags `console.log` examples inside strings or comments
   ([#1067](https://github.com/tisankanj/slop-check/pull/1067), [@Enrilefty](https://github.com/Enrilefty)).
 - `.js` files read JSX text the way `.jsx` and `.tsx` files do, so an apostrophe or a backtick in text no longer

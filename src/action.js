@@ -217,8 +217,9 @@ function writeLog(text) {
   process.stdout.write(`::stop-commands::${token}\n${text}::${token}::\n`);
 }
 
-function writeAnnotations(findings) {
-  for (const line of formatAnnotations(findings)) {
+function writeAnnotations(findings, stats) {
+  const restHint = stats ? 'Set stats: false to see the omitted findings in the job summary.' : undefined;
+  for (const line of formatAnnotations(findings, restHint)) {
     process.stdout.write(`${line}\n`);
   }
 }
@@ -807,7 +808,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     process.stdout.write('::warning::slop-check: This pull request adds entries to the slop-check baseline.\n');
   }
   if (inputs.annotations) {
-    writeAnnotations(result.findings);
+    writeAnnotations(result.findings, inputs.stats);
   }
   // After the annotations, since GitHub shows only the first few warnings of a step.
   for (const warning of result.notebookWarnings) {
