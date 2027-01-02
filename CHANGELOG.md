@@ -8,7 +8,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 ### Added
 
 - New rule `unexplained-ignore` (low weight, off by default) reports a `slop-check-ignore` marker with no reason after
-  `--`, so a team can require one. No marker hides it, and it reads files that a file marker skips.
+  `--`, so a team can require one. No marker hides it, and it reads files that a file marker skips
+  ([#1145](https://github.com/tisankanj/slop-check/pull/1145), [@Nitjsefnie](https://github.com/Nitjsefnie)).
 - New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
   removes more `it(`, `test(` or `def test_` lines than it adds, so a score can go up. The finding has no
   line number. `--all` stays quiet
