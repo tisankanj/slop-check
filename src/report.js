@@ -285,7 +285,7 @@ function appendFindings(out, findings, useColor, showSource = false) {
       ? `  cell ${finding.cell}, line ${finding.line}`
       : Number.isInteger(finding.line) ? String(finding.line).padStart(4) : '    ';
     out.push(findingRow(location, finding, useColor, width));
-    const source = showSource && finding.lineText && !finding.hasSecret ? messageExcerpt(finding.lineText, 100) : '';
+    const source = showSource && finding.lineText && !finding.hasSecret() ? messageExcerpt(finding.lineText, 100) : '';
     if (source) out.push(`      ${source}`);
   }
 

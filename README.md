@@ -137,7 +137,7 @@ on the [GitHub Marketplace](https://github.com/marketplace/actions/slop-check).
 | --- | --- | --- |
 | `paths` | empty | Path or glob inside the repository to check, one per line or comma separated. Relative paths are read from `working-directory`, giving each package in a monorepo its own score and `max-score`. Brace lists such as `{a,b}` and a leading `!` are not supported and fail the job. Empty checks the whole repository. The PR comment and job summary identify the selected paths, working directory and config, including when the check fails. |
 | `scope` | `diff` | What to check. `diff` checks the changes since the base, as on a pull request. `all` checks every tracked file, which a `schedule` or `workflow_dispatch` run needs, since there is no diff there. |
-| `base` | empty | With `scope: diff`, the branch name, tag or commit to compare with, for every event, such as `release` for a fix on a release branch (full refs such as `refs/heads/release` also work, with `refs/heads/` stripped). The changes since its merge base with the checked out commit are checked, so a run on the base itself has nothing to check. A branch name is looked up on `origin` first. A name that is not in the clone fails the job, and so does `base` with `scope: all`. Empty keeps the base of the event. Needs v1.13.0 or later. |
+| `base` | empty | With `scope: diff`, the branch name, tag or commit to compare with, for every event, such as `release` for a fix on a release branch. A full ref such as `refs/heads/release` works too. The changes since its merge base with the checked out commit are checked, so a run on the base itself has nothing to check. A branch name is looked up on `origin` first. A name that is not in the clone fails the job, and so does `base` with `scope: all`. Empty keeps the base of the event. Needs v1.13.0 or later. |
 | `ignore-whitespace` | `false` | With `scope: diff`, ignore whitespace-only edits, like `--ignore-whitespace`. Leave it off for whitespace-sensitive changes. Enabling it with `scope: all` is an error. Needs v1.13.0 or later. |
 | `baseline` | empty | With `scope: all`, hide findings recorded in this file relative to the repository root. An empty input uses `baseline` from `.slopcheckrc.json`. A missing file or a path outside the repository fails the job. Needs v1.8.0 or later. |
 | `max-score` | empty | Fail the job when the score is above this whole number from 0 to 100. An empty input uses `maxScore` from `.slopcheckrc.json` if set. With neither limit set, scores do not fail the job. |
@@ -845,7 +845,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --stdin                  read a unified diff from standard input
   --stdin-filename <path>  check one unsaved file from standard input
   --quiet                  print nothing when there are no findings
-  --show-source            print the flagged line under each finding, but no line with a secret
+  --show-source            print the flagged line under each finding, except a secret that a rule finds
   --stats                  summarize findings by rule and top 10 files (also with --json or --format markdown)
   --json                   print JSON instead of text
   --badge                  print a README badge for this score
@@ -952,8 +952,9 @@ warnings and errors stay on stderr. It cannot be combined with `--json`, `--badg
 
 `--show-source` prints the flagged line under each finding in a file, trimmed and cut to 100 characters. A line on
 which `secret-fallback` or `placeholder-value` finds something is never printed, also when a marker or the baseline
-hides that finding. Turning such a rule off turns off that protection too. It needs the text report: with `--json`,
-`--badge` or `--format`, add `--output`, and the line stays out of the saved report.
+hides that finding or the rule is off. Other secrets, such as a real key written into the code, are not recognized.
+It needs the text report: with `--json`, `--badge` or `--format`, add `--output`, and the line stays out of the saved
+report. Needs v1.13.0 or later.
 
 Use `slop-check --all --stats` to see where to start on a large codebase. In place of individual findings,
 the first table lists rules by finding count and shows how many distinct files each rule flagged.

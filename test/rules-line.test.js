@@ -1193,6 +1193,11 @@ describe('unexplained-ignore (#695)', () => {
     assert.deepEqual(lines('a.js', ['// slop-check-ignore-file unexplained-ignore']), [1]);
     assert.deepEqual(lines('a.js', ['// slop-check-ignore-start -- old', '// slop-check-ignore-next-line -- old', '// slop-check-ignore', '// slop-check-ignore-end']), [3]);
   });
+  test('reads a long line of dashes fast', () => {
+    const start = performance.now();
+    assert.deepEqual(lines('a.js', [`// slop-check-ignore${' --'.repeat(100000)}`]), [1]);
+    assert.ok(performance.now() - start < 2000);
+  });
   test('reads one marker at a time', () => {
     assert.deepEqual(lines('a.js', ['/* slop-check-ignore */ debugger; // slop-check-ignore-next-line -- kept']), [1]);
     assert.deepEqual(lines('a.js', ['/* slop-check-ignore -- kept */ debugger; // slop-check-ignore-next-line']), [1]);

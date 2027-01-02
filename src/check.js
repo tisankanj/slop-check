@@ -15,8 +15,8 @@ export const MAX_LINE_LENGTH = 1000;
 const IGNORE_MARKER = 'slop-check-ignore';
 
 // Non-enumerable so --json and the Node API keep the same shape while GitLab fingerprints can hash the line.
-// `hasSecret` says that the line must not be shown.
-export function attachLineText(finding, text, hasSecret = false) {
+// `hasSecret()` says that the line must not be shown.
+export function attachLineText(finding, text, hasSecret = () => false) {
   if (typeof text === 'string') {
     Object.defineProperty(finding, 'lineText', { value: text, enumerable: false });
     Object.defineProperty(finding, 'hasSecret', { value: hasSecret, enumerable: false });
@@ -111,7 +111,9 @@ const MARKER_TEXT_END = new RegExp(`\\*/|--!?>|--\\}\\}|[-_]?%>|\\]\\]|-\\}|[#%]
 
 // A reason stands after `--` in the comment of its marker, as in an ESLint directive.
 function hasReason(afterMarker) {
-  return /\s--.*[\p{L}\p{N}]/u.test(afterMarker.split(MARKER_TEXT_END, 1)[0]);
+  const text = afterMarker.split(MARKER_TEXT_END, 1)[0];
+  const dashes = text.search(/\s--/);
+  return dashes !== -1 && /[\p{L}\p{N}]/u.test(text.slice(dashes));
 }
 
 // A line marker also works in a sentence or a string that only names it. Such a line counts when the
@@ -285,6 +287,31 @@ function rulesByLine(part, enabled, customRules = []) {
     }
   }
   return byLine;
+}
+
+const SECRET_RULES = new Set(['secret-fallback', 'placeholder-value']);
+
+// `--show-source` must not print a secret. These rules run on their own here, because a marker, the
+// baseline or a rule that is off does not make the value public.
+function markSecretLines(file, findings) {
+  if (file.skipMarkers || findings.length === 0) {
+    return findings;
+  }
+  // Only `--show-source` asks, so other runs do not pay for the second look.
+  let secretLines = null;
+  const readSecretLines = () => {
+    secretLines = new Set();
+    for (const [number, rules] of rulesByLine(file, SECRET_RULES)) {
+      secretLines.add(number);
+      // The value can stand on one of the two lines below.
+      if (rules.has('secret-fallback')) secretLines.add(number + 1).add(number + 2);
+    }
+    return secretLines;
+  };
+  // No rule reads a line over the limit, so nothing is known about it.
+  return findings.map((finding) => attachLineText({ ...finding }, finding.lineText, () => (
+    finding.lineText.length > MAX_LINE_LENGTH || (secretLines ?? readSecretLines()).has(finding.line)
+  )));
 }
 
 // The markers that hide no finding, and for a marker with rule ids the ids that hide none. `parts`
@@ -1559,7 +1586,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
       && !baseline?.hides(UNEXPLAINED.id, path, line.text))
     .map((line) => attachLineText({ rule: UNEXPLAINED.id, weight: UNEXPLAINED.weight, message: UNEXPLAINED.message, file: file.path, line: line.number }, line.text.trim()));
   if (fileIgnored === 'all') {
-    return unexplained;
+    return markSecretLines(file, unexplained);
   }
   const blocks = findIgnoredBlocks(ignoreLines, knownRuleIds);
   const nextLine = findNextLineIgnored(ignoreLines, knownRuleIds);
@@ -1632,7 +1659,6 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
     ? new Set([...findRustTestLines(contextLines, contextComments)].map((index) => contextLines[index].number))
     : new Set();
   const findings = [];
-  const secretLines = new Set();
   const hiddenRulesByLine = new Map();
 
   for (let i = 0; i < file.lines.length; i += 1) {
@@ -1712,23 +1738,12 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
       if (!contexts.some((ctx) => rule.check(ctx))) {
         continue;
       }
-      // Before the markers and the baseline: a hidden finding does not make the value public.
-      if (rule.id === 'secret-fallback' || rule.id === 'placeholder-value') {
-        secretLines.add(line.number);
-        // The value can stand on the line below.
-        if (rule.id === 'secret-fallback') secretLines.add(line.number + 1);
-      }
       if (hiddenRules.has(rule.id)) {
         continue;
       }
       if (baseline?.hides(rule.id, path, line.text)) continue;
       findings.push(attachLineText({ rule: rule.id, weight: rule.weight, message: rule.messageFor?.(activeInfo) ?? rule.message, file: file.path, line: line.number, ...(rule.custom && { custom: true }) }, line.text.trim()));
     }
-  }
-
-  // A rule that runs later can find the secret, so this waits for the whole file.
-  for (let i = 0; secretLines.size > 0 && i < findings.length; i += 1) {
-    if (secretLines.has(findings[i].line)) findings[i] = attachLineText({ ...findings[i] }, findings[i].lineText, true);
   }
 
   if (hiddenRulesByLine.size > 0) {
@@ -1745,7 +1760,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
     }
   }
 
-  return unexplained.length > 0 ? [...unexplained, ...findings].sort((a, b) => a.line - b.line) : findings;
+  return markSecretLines(file, unexplained.length > 0 ? [...unexplained, ...findings].sort((a, b) => a.line - b.line) : findings);
 }
 
 // Commit messages are plain text, so only rules that also read markdown apply,

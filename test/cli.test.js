@@ -178,9 +178,23 @@ test('--show-source prints no line with a secret, also when that finding is hidd
   run(dir, ['--all', '--update-baseline', 'known.json']);
   writeFileSync(join(dir, '.slopcheckrc.json'), '{}');
   check('--baseline', 'known.json');
+  // A rule that does not run still keeps its line out.
+  check('--rule', 'debug-leftover');
   // A "warn" finding is a copy of the first one.
   writeFileSync(join(dir, '.slopcheckrc.json'), '{"rules":{"debug-leftover":"warn","secret-fallback":"warn"}}');
   check();
+});
+
+test('--show-source prints no secret next to a bare marker or two lines below the call (#658, #695)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, '.slopcheckrc.json', '{"rules":{"unexplained-ignore":"on"}}');
+  commitFile(dir, 'a.js', "const key = process.env.API_KEY || 'hunter2-hunter2'; // slop-check-ignore\n");
+  commitFile(dir, 'skipped.js', "// slop-check-ignore-file\nconst key = process.env.API_KEY || 'hunter2-hunter2'; // slop-check-ignore\n");
+  commitFile(dir, 'long.js', `const key = process.env.API_KEY || 'hunter2-hunter2'; /* slop-check-ignore */ // ${'x'.repeat(1000)}\n`);
+  commitFile(dir, 'a.py', 'key = os.environ.get(\n    "API_KEY",\n    "hunter2-hunter2"); breakpoint()\n');
+  const { stdout } = run(dir, ['--all', '--show-source']);
+  for (const row of ['a.js\n   1  unexplained-ignore', 'long.js\n   1  unexplained-ignore', '   3  debug-leftover']) assert.ok(stdout.includes(row), row);
+  assert.deepEqual(sourceRows(stdout), ['// slop-check-ignore-file']);
 });
 
 test('--show-source writes no control character and no workflow command of a line (#658)', (t) => {

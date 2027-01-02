@@ -36,7 +36,7 @@ Options:
   --stdin                  read a unified diff from standard input
   --stdin-filename <path>  check one unsaved file from standard input
   --quiet                  print nothing when there are no findings
-  --show-source            print the flagged line under each finding, but no line with a secret
+  --show-source            print the flagged line under each finding, except a secret that a rule finds
   --stats                  summarize findings by rule and top 10 files (also with --json or --format markdown)
   --json                   print JSON instead of text
   --badge                  print a README badge for this score
