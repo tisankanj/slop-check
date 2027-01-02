@@ -713,7 +713,8 @@ function isDifferentRelativeFolder(raw, hasDirNoun) {
   return hasDirNoun && last.toLowerCase() !== 'root';
 }
 
-// Splits non-fenced parts on unescaped prose `|` so table cells evaluate hints independently.
+// Splits non-fenced parts on unescaped prose `|` (an even number of preceding backslashes)
+// so table cells evaluate hints independently.
 function splitTableCells(parts) {
   const cells = [[]];
   for (const part of parts) {
@@ -721,10 +722,23 @@ function splitTableCells(parts) {
       cells[cells.length - 1].push(part);
       continue;
     }
-    const segments = part.text.split(/(?<!\\)\|/);
-    for (let i = 0; i < segments.length; i += 1) {
-      if (i > 0) cells.push([]);
-      if (segments[i]) cells[cells.length - 1].push({ kind: 'prose', text: segments[i] });
+    let start = 0;
+    let backslashes = 0;
+    for (let i = 0; i < part.text.length; i += 1) {
+      const ch = part.text[i];
+      if (ch === '\\') {
+        backslashes += 1;
+        continue;
+      }
+      if (ch === '|' && backslashes % 2 === 0) {
+        if (i > start) cells[cells.length - 1].push({ kind: 'prose', text: part.text.slice(start, i) });
+        cells.push([]);
+        start = i + 1;
+      }
+      backslashes = 0;
+    }
+    if (start < part.text.length) {
+      cells[cells.length - 1].push({ kind: 'prose', text: part.text.slice(start) });
     }
   }
   return cells;
