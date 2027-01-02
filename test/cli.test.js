@@ -272,6 +272,26 @@ test('a dirty branch prints the score and exits 0', (t) => {
   assert.match(stdout, /Slop score: 25\/100/);
 });
 
+test('staged Objective-C digit separators do not hide placeholder comments', (t) => {
+  const dir = makeRepo(t);
+  for (const extension of ['m', 'mm']) {
+    writeFileSync(join(dir, `sample.${extension}`), [
+      "int n = 1'000; // rest of the code remains the same",
+      'const char *text = "rest of the code remains the same";',
+      "int slash = '/';",
+      ''
+    ].join('\n'));
+  }
+  git(dir, 'add', 'sample.m', 'sample.mm');
+
+  const result = run(dir, ['--staged', '--json', '--max-score', '0']);
+  assert.equal(result.code, 1, result.stderr);
+  assert.deepEqual(
+    JSON.parse(result.stdout).findings.map(({ file, line, rule }) => [file, line, rule]),
+    [['sample.m', 1, 'placeholder-code'], ['sample.mm', 1, 'placeholder-code']]
+  );
+});
+
 test('--quiet is silent when a run has no findings', (t) => {
   const { code, stdout, stderr } = run(makeRepo(t), ['--staged', '--quiet']);
   assert.equal(code, 0);
