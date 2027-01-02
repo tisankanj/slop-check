@@ -3128,3 +3128,46 @@ test('--prune-baseline says when it removed nothing because a file was not read 
   assert.match(stderr, /--prune-baseline removed nothing, because some files could not be read/);
   assert.equal(readFileSync(join(dir, 'base.json'), 'utf8'), before);
 });
+
+test('--strict-config says that the warnings stopped the run (#1159)', (t) => {
+  const dir = makeDirtyBranch(t);
+  const line = (count, what) => `slop-check: --strict-config: ${count} config ${count === 1 ? 'warning' : 'warnings'}, nothing was ${what}\n`;
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "maxscore": 0 }');
+  const one = run(dir, ['--strict-config']);
+  assert.equal(one.code, 2);
+  assert.equal(one.stdout, '');
+  assert.ok(one.stderr.endsWith(`Did you mean "maxScore"?\n${line(1, 'checked')}`), one.stderr);
+
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "maxscore": 0, "rules": { "nope": "off" } }');
+  const two = run(dir, ['--strict-config', '--all']);
+  assert.equal(two.code, 2);
+  assert.ok(two.stderr.endsWith(line(2, 'checked')), two.stderr);
+  for (const args of [['--list-rules'], ['--explain', 'em-dash-in-prose']]) {
+    const strict = run(dir, ['--strict-config', ...args]);
+    assert.equal(strict.code, 2, args[0]);
+    assert.equal(strict.stdout, '', args[0]);
+    assert.ok(strict.stderr.endsWith(line(2, 'printed')), strict.stderr);
+  }
+
+  // Without the flag the warnings stop nothing, and the line is not there.
+  for (const args of [[], ['--all']]) {
+    const loose = run(dir, args);
+    assert.equal(loose.code, 0, args.join(' '));
+    assert.match(loose.stderr, /slop-check: warning: unknown key "maxscore"/);
+    assert.doesNotMatch(loose.stderr, /--strict-config/, args.join(' '));
+  }
+  const listed = run(dir, ['--list-rules']);
+  assert.equal(listed.code, 0);
+  assert.doesNotMatch(listed.stderr, /--strict-config/);
+  // A config error ends the run by itself: the flag is not why, so it is not named.
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "maxScore": "high", "maxscore": 0 }');
+  const broken = run(dir, ['--strict-config']);
+  assert.equal(broken.code, 2);
+  assert.match(broken.stderr, /slop-check: error: /);
+  assert.doesNotMatch(broken.stderr, /--strict-config/);
+  // A clean config prints nothing about it.
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{ "maxScore": 100 }');
+  const clean = run(dir, ['--strict-config']);
+  assert.equal(clean.code, 0);
+  assert.doesNotMatch(clean.stderr, /--strict-config/);
+});

@@ -148,6 +148,14 @@ function printConfigProblems(config) {
   }
 }
 
+// With --strict-config a warning ends the run with exit 2. Without this line the log shows only
+// a warning and then a failed step.
+function stoppedByStrictConfig(config, nothing) {
+  const count = config.warnings.length;
+  process.stderr.write(`slop-check: --strict-config: ${count} config ${count === 1 ? 'warning' : 'warnings'}, nothing was ${nothing}\n`);
+  return 2;
+}
+
 function listRules(json, config) {
   const enabled = enabledRules(config);
   const warned = warnRules(config);
@@ -415,8 +423,11 @@ function main() {
     const config = namedConfig || loadConfigIfInRepo(process.cwd());
     if (namedConfig || flags['strict-config']) {
       printConfigProblems(config);
-      if (config.errors.length > 0 || (flags['strict-config'] && config.warnings.length > 0)) {
+      if (config.errors.length > 0) {
         return 2;
+      }
+      if (flags['strict-config'] && config.warnings.length > 0) {
+        return stoppedByStrictConfig(config, 'printed');
       }
     }
     process.stdout.write(listRules(flags.json, config));
@@ -431,7 +442,8 @@ function main() {
     // A config that cannot be read is often why a custom rule is unknown.
     printConfigProblems(config);
     if (namedConfig && config.errors.length > 0) return 2;
-    if (flags['strict-config'] && config.errors.length + config.warnings.length > 0) return 2;
+    if (flags['strict-config'] && config.errors.length > 0) return 2;
+    if (flags['strict-config'] && config.warnings.length > 0) return stoppedByStrictConfig(config, 'printed');
     process.stdout.write(explainRule(flags.explain, config));
     return 0;
   }
@@ -598,8 +610,11 @@ function main() {
     warnIgnoredSubfolderConfigs(repoRoot, process.cwd(), config);
   }
   printConfigProblems(config);
-  if (config.errors.length > 0 || (flags['strict-config'] && config.warnings.length > 0)) {
+  if (config.errors.length > 0) {
     return 2;
+  }
+  if (flags['strict-config'] && config.warnings.length > 0) {
+    return stoppedByStrictConfig(config, 'checked');
   }
   if (flags.ignore) {
     config.ignore = [...config.ignore, ...flags.ignore];
