@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- New option `--show-source` prints the flagged line under each finding in the text report. A line with a
+  `secret-fallback` or `placeholder-value` finding is never printed.
 - New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
   removes more `it(`, `test(` or `def test_` lines than it adds, so a score can go up. The finding has no
   line number. `--all` stays quiet

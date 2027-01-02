@@ -15,9 +15,11 @@ export const MAX_LINE_LENGTH = 1000;
 const IGNORE_MARKER = 'slop-check-ignore';
 
 // Non-enumerable so --json and the Node API keep the same shape while GitLab fingerprints can hash the line.
-export function attachLineText(finding, text) {
+// `hasSecret` says that the line must not be shown.
+export function attachLineText(finding, text, hasSecret = false) {
   if (typeof text === 'string') {
     Object.defineProperty(finding, 'lineText', { value: text, enumerable: false });
+    Object.defineProperty(finding, 'hasSecret', { value: hasSecret, enumerable: false });
   }
   return finding;
 }
@@ -1596,6 +1598,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
     ? new Set([...findRustTestLines(contextLines, contextComments)].map((index) => contextLines[index].number))
     : new Set();
   const findings = [];
+  const secretLines = new Set();
   const hiddenRulesByLine = new Map();
 
   for (let i = 0; i < file.lines.length; i += 1) {
@@ -1676,12 +1679,23 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
       if (!contexts.some((ctx) => rule.check(ctx))) {
         continue;
       }
+      // Before the markers and the baseline: a hidden finding does not make the value public.
+      if (rule.id === 'secret-fallback' || rule.id === 'placeholder-value') {
+        secretLines.add(line.number);
+        // The value can stand on the line below.
+        if (rule.id === 'secret-fallback') secretLines.add(line.number + 1);
+      }
       if (hiddenRules.has(rule.id)) {
         continue;
       }
       if (baseline?.hides(rule.id, path, line.text)) continue;
       findings.push(attachLineText({ rule: rule.id, weight: rule.weight, message: rule.messageFor?.(activeInfo) ?? rule.message, file: file.path, line: line.number, ...(rule.custom && { custom: true }) }, line.text.trim()));
     }
+  }
+
+  // A rule that runs later can find the secret, so this waits for the whole file.
+  for (let i = 0; secretLines.size > 0 && i < findings.length; i += 1) {
+    if (secretLines.has(findings[i].line)) findings[i] = attachLineText({ ...findings[i] }, findings[i].lineText, true);
   }
 
   if (hiddenRulesByLine.size > 0) {
@@ -1859,12 +1873,12 @@ function readPullRequestLines(text, { skipClosedDetails = false } = {}) {
   return readAuthoredLines(body, true);
 }
 
-function messageExcerpt(text) {
+export function messageExcerpt(text, limit = 60) {
   const clean = text.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ').trim();
   // GitHub accepts both current and legacy workflow commands.
   if (clean.startsWith('::') || clean.includes('##[')) return '';
   const chars = Array.from(clean);
-  return chars.length > 60 ? chars.slice(0, 59).join('') + '…' : chars.join('');
+  return chars.length > limit ? chars.slice(0, limit - 1).join('') + '…' : chars.join('');
 }
 
 // A code span opens and closes with backtick runs of the same length. A space takes its place, so

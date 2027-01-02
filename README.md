@@ -838,6 +838,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --stdin                  read a unified diff from standard input
   --stdin-filename <path>  check one unsaved file from standard input
   --quiet                  print nothing when there are no findings
+  --show-source            print the flagged line under each finding, but no line with a secret
   --stats                  summarize findings by rule and top 10 files (also with --json)
   --json                   print JSON instead of text
   --badge                  print a README badge for this score
@@ -941,6 +942,11 @@ baseline not set
 
 `--quiet` prints nothing when a run has no findings, for example in a Git hook. Findings print as usual, and
 warnings and errors stay on stderr. It cannot be combined with `--json`, `--badge` or `--format`.
+
+`--show-source` prints the flagged line under each finding in a file, trimmed and cut to 100 characters. A line on
+which `secret-fallback` or `placeholder-value` finds something is never printed, also when a marker or the baseline
+hides that finding. Turning such a rule off turns off that protection too. It needs the text report: with `--json`,
+`--badge` or `--format`, add `--output`, and the line stays out of the saved report.
 
 Use `slop-check --all --stats` to see where to start on a large codebase. In place of individual findings,
 the first table lists rules by finding count and shows how many distinct files each rule flagged.
