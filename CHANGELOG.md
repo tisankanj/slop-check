@@ -86,6 +86,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- With `--strict-config`, a last line on stderr says how many config warnings stopped the run and that nothing was
+  checked, or printed for `--list-rules` and `--explain`. Exit codes do not change
+  ([#1230](https://github.com/tisankanj/slop-check/pull/1230), [@brishabkc24](https://github.com/brishabkc24)).
 - Files in `integration-tests/`, `e2e-tests/`, `unit-tests/` and `unittests/` folders are test files, so they no longer get
   product-code findings such as `debug-leftover`. `integration_tests/` stays product code
   ([#1218](https://github.com/tisankanj/slop-check/pull/1218), [@jay23606](https://github.com/jay23606)).
