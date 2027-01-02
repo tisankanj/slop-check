@@ -7,6 +7,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- A misspelled rule id gets a hint, such as `Did you mean "em-dash"?`, in the config warning and in the errors of
+  `--rule`, `--skip-rule` and `--explain`. Custom rule ids are part of the search, and exit codes do not change
+  ([#1227](https://github.com/tisankanj/slop-check/pull/1227), [@brishabkc24](https://github.com/brishabkc24)).
 - `secret-fallback` checks PHP: `env('JWT_SECRET', 'x')`, `getenv('DB_PASSWORD') ?: 'x'`, `$_ENV['API_TOKEN'] ?? 'x'` and
   `$_SERVER['API_TOKEN'] ?? 'x'`, so a score can go up
   ([#1103](https://github.com/tisankanj/slop-check/pull/1103), [@DonFazen](https://github.com/DonFazen)).
