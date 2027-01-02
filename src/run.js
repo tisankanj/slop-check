@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { openBaseline, openRepoBaseline } from './baseline.js';
 import { attachLineText, checkCommit, checkFile, findUnusedIgnores, ignoredRulesForFile, knownIdsFor, markerContext, MAX_LINE_LENGTH } from './check.js';
 import { tracksMultilineStrings } from './comments.js';
-import { customRulesOf, enabledRules, globMatches, isIgnored, loadConfig, warnRules } from './config.js';
+import { customRulesOf, enabledRules, findingSettings, globMatches, isIgnored, loadConfig } from './config.js';
 import { parseDiffWithBinary, parseStagedDiff } from './diff.js';
 import { isGeneratedFile } from './generated.js';
 import { commitSha, defaultBaseRef, findBase, findBaseFromSha, findRepoRoot, getAllFiles, getBranchPaths, getCommentPrefix, getCommitFiles, getCommits, getDiffText, getStagedPaths, getUntrackedFiles, isOverSizeLimit, linguistIgnoredPaths, MAX_READ_BYTES, parseRange, readCommitMessage, readFilesAtRevision, readFirstLine, readFirstLineAtRevision, readSourceLines, refExists, requireCommits, SlopCheckError, trackedPaths } from './git.js';
@@ -23,11 +23,12 @@ export function emptyRangeMessage({ base, head }) {
   return `"${head}" holds no commits that "${base}" lacks. Is the range in the right order?`;
 }
 
-export function tagWarnings(findings, warned) {
-  if (warned.size === 0) {
+// `settings` comes from `findingSettings()`.
+export function applySettings(findings, settings) {
+  if (settings.size === 0) {
     return findings;
   }
-  return findings.map((finding) => (warned.has(finding.rule) ? attachLineText({ ...finding, level: 'warn' }, finding.lineText, finding.hasSecret) : finding));
+  return findings.map((finding) => (settings.has(finding.rule) ? attachLineText({ ...finding, ...settings.get(finding.rule) }, finding.lineText, finding.hasSecret) : finding));
 }
 
 // The added lines at the top of the file. A hunk further down says nothing about the header.
@@ -103,7 +104,7 @@ function fileHidesRemovedTest(root, path, revision, sparse, isStdin, knownRuleId
 // A change that drops more tests than it adds. `--all` reads current files, so it
 // has no removed lines to count (#926).
 function findRemovedTestFindings({
-  mode, fileChanges, files, warned, config, languages, isSelected, root, revision, sparse, isStdin, knownRuleIds,
+  mode, fileChanges, files, config, languages, isSelected, root, revision, sparse, isStdin, knownRuleIds,
 }) {
   if (mode === 'all' || mode === 'stdin-file' || mode === 'commit-msg') {
     return [];
@@ -163,10 +164,7 @@ function findRemovedTestFindings({
     if (fileHidesRemovedTest(root, path, revision, sparse, isStdin, knownRuleIds)) {
       continue;
     }
-    const finding = { rule: rule.id, weight: rule.weight, message: rule.message, file: path };
-    findings.push(warned.has('removed-test') || warnRules(config, path).has('removed-test')
-      ? { ...finding, level: 'warn' }
-      : finding);
+    findings.push({ rule: rule.id, weight: rule.weight, message: rule.message, file: path, ...findingSettings(config, path).get(rule.id) });
   }
   return findings;
 }
@@ -185,11 +183,11 @@ function runCommitMessageCheck(options) {
   }
   const customRules = customRulesOf(config);
   const enabled = enabledRules(config);
-  const warned = warnRules(config);
+  const settings = findingSettings(config);
   const commentPrefix = getCommentPrefix(options.cwd);
   const message = readCommitMessage(resolve(options.cwd, options.commitMsg), options.commitMsg, commentPrefix);
   const stats = { suppressed: 0 };
-  const findings = tagWarnings(checkCommit({ sha: 'message', message }, enabled, stats, customRules), warned);
+  const findings = applySettings(checkCommit({ sha: 'message', message }, enabled, stats, customRules), settings);
   const addedLines = message.split('\n').filter((line) => line.trim() !== '').length;
   const score = scoreFindings(findings, addedLines);
   return {
@@ -492,7 +490,7 @@ export function runCheck(options) {
   const customRules = customRulesOf(config);
   const knownRuleIds = knownIdsFor(customRules);
   const hasOverrides = Boolean(config.overrides?.length);
-  const warned = warnRules(config);
+  const settings = findingSettings(config);
   const canCheckNpm = !isStdin && !isStdinFile && (hasOverrides || enabled.has('missing-npm-script'));
   const npmReader = canCheckNpm ? createNpmScriptReader({ root, revision, sparse }) : null;
   const isNpmCandidate = (path, lines, firstLine = '') => npmReader !== null
@@ -530,7 +528,7 @@ export function runCheck(options) {
         continue;
       }
       const fileEnabled = hasOverrides ? enabledRules(config, file.path) : enabled;
-      const fileWarned = hasOverrides ? warnRules(config, file.path) : warned;
+      const fileSettings = hasOverrides ? findingSettings(config, file.path) : settings;
       const npmScripts = fileEnabled.has('missing-npm-script') && isNpmCandidate(file.path, file.lines)
         ? npmReader.scriptsFor(file.path)
         : null;
@@ -556,7 +554,7 @@ export function runCheck(options) {
             ...finding,
             file: file.path,
             cell: cell.cell,
-            ...(fileWarned.has(finding.rule) && { level: 'warn' }),
+            ...fileSettings.get(finding.rule),
           }, finding.lineText, finding.hasSecret));
         }
       }
@@ -588,11 +586,11 @@ export function runCheck(options) {
       if (!fileEnabled.has('unexplained-ignore')) continue;
     }
     const sourceLines = tracksMultilineStrings(ruleExtension) || hasStringBlocks(ruleExtension) ? wholeFile : null;
-    const fileWarned = hasOverrides ? warnRules(config, file.path) : warned;
+    const fileSettings = hasOverrides ? findingSettings(config, file.path) : settings;
     if (!isSkipped) checkedFiles.push(file);
-    findings.push(...tagWarnings(
+    findings.push(...applySettings(
       checkFile({ ...file, languages, sourceLines, markerLines: wholeFile, markerContext: markers, fenceKnown, npmScripts }, fileEnabled, baseline, file.path, stats, customRules),
-      fileWarned,
+      fileSettings,
     ));
   }
   // A commit outside the selected paths is not this package's business: its message is
@@ -603,13 +601,12 @@ export function runCheck(options) {
     if (filesByCommit && !(filesByCommit.get(commit.sha) || []).some(inPaths)) {
       continue;
     }
-    findings.push(...tagWarnings(checkCommit(commit, enabled, stats, customRules), warned));
+    findings.push(...applySettings(checkCommit(commit, enabled, stats, customRules), settings));
   }
   findings.push(...findRemovedTestFindings({
     mode: options.mode,
     fileChanges,
     files: checkedFiles,
-    warned,
     config,
     languages,
     isSelected,

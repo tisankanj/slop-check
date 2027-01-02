@@ -5,11 +5,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, constants, lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, normalize, relative, resolve, sep } from 'node:path';
 import { baselineGrew } from './baseline.js';
-import { CONFIG_FILE, customRulesOf, enabledRules, loadConfig, loadConfigFile, warnRules } from './config.js';
+import { CONFIG_FILE, customRulesOf, enabledRules, findingSettings, loadConfig, loadConfigFile } from './config.js';
 import { checkPullRequestText } from './check.js';
 import { changedPaths, commitExists, findBaseFromSha, findRepoRoot, git, headContains, isShallowRepository, SlopCheckError } from './git.js';
 import { checkedInputs, codeFence, countSeverities, docsUrl, escapeMessage, findingsAre, formatAnnotations, formatMarkdown, formatSarif, formatText, warningsAre } from './report.js';
-import { runCheck, tagWarnings } from './run.js';
+import { applySettings, runCheck } from './run.js';
 import { scoreFindings } from './score.js';
 
 // Windows can write one folder in two ways, such as `RUNNER~1`, and only the native call gives one.
@@ -775,7 +775,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
       ];
       result.suppressed = (result.suppressed ?? 0) + stats.suppressed;
       if (textFindings.length > 0) {
-        result.findings.push(...tagWarnings(textFindings, warnRules(config)));
+        result.findings.push(...applySettings(textFindings, findingSettings(config)));
         const score = scoreFindings(result.findings, result.addedLines);
         result.score = score.score;
         result.label = score.label;

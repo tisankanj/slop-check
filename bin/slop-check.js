@@ -2,7 +2,7 @@
 import { constants, lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { allRules, CONFIG_FILE, enabledRules, filterRules, loadConfig, loadConfigIfInRepo, loadNamedConfig, suggestKey, warnIgnoredSubfolderConfigs, warnRules } from '../src/config.js';
+import { allRules, CONFIG_FILE, enabledRules, filterRules, findingSettings, loadConfig, loadConfigIfInRepo, loadNamedConfig, suggestKey, warnIgnoredSubfolderConfigs, warnRules } from '../src/config.js';
 import { commitExists, findRepoRoot, parseRange, SlopCheckError } from '../src/git.js';
 import { checkLimits, parseFailOn, requireMaxCount, requireMaxScore } from '../src/limits.js';
 import { describeFile } from '../src/print-config.js';
@@ -151,7 +151,8 @@ function printConfigProblems(config) {
 function listRules(json, config) {
   const enabled = enabledRules(config);
   const warned = warnRules(config);
-  const rules = allRules(config);
+  const settings = findingSettings(config);
+  const rules = allRules(config).map((rule) => ({ ...rule, ...settings.get(rule.id) }));
   if (json) {
     const version = readVersion();
     const list = rules.map(({ id, weight, message, custom, help, url }) => ({
