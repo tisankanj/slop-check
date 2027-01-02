@@ -1370,12 +1370,16 @@ async function reportBaselineChange(t, before, after, { link = false } = {}) {
   return { output, summary: readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), comment: calls[1]?.body.body ?? '' };
 }
 
+const v1 = (...ids) => (known) => ({ version: 1, findings: [known.id, ...ids] });
 const v2 = (...change) => (known) => ({ version: 2, findings: change.map((entry) => ({ ...known, ...entry })) });
 const OTHER = { id: 'a'.repeat(64) };
 
 test('a pull request that adds entries to the baseline in use warns (#649)', async (t) => {
   for (const [before, after] of [
     [null, v2({})],
+    [v1(), v2({}, OTHER)],
+    [v1(), v2({}, {})],
+    [v1(OTHER.id), v2({}, {})],
     [v2({}), v2({}, OTHER)],
     [v2({}), v2({}, {})],
     // After a rename the file and the key of an entry decide what it hides.
@@ -1391,12 +1395,14 @@ test('a pull request that adds entries to the baseline in use warns (#649)', asy
 });
 
 test('a pull request that adds nothing to the baseline does not warn (#649)', async (t) => {
-  const v1 = (...ids) => (known) => ({ version: 1, findings: [known.id, ...ids] });
   for (const [before, after] of [
     [v2({}), null],
     [v2({}, OTHER), v2({})],
     [v2({}, OTHER), v2(OTHER, {})],
     [v1(OTHER.id), v1()],
+    [v1(), v2({})],
+    [v1(OTHER.id, OTHER.id), v2(OTHER, {}, OTHER)],
+    [v1(OTHER.id), v2({})],
   ]) {
     const { output, summary, comment } = await reportBaselineChange(t, before, after);
     assert.doesNotMatch(output + summary + comment, /slop-check baseline/);
