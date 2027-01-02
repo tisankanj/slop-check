@@ -1594,6 +1594,21 @@ test('--path keeps the name of a symlink inside the repository (#1122)', (t) => 
   }
 });
 
+test('the report header names the paths from the repository root (#1186)', (t) => {
+  const repo = makeRepo(t);
+  mkdirSync(join(repo, 'packages/api'), { recursive: true });
+  commitFile(repo, 'packages/api/a.js', 'debugger;\n');
+  const header = (cwd, ...paths) => run(cwd, ['--all', ...paths.flatMap((path) => ['--path', path])]).stdout.split('  ')[1];
+  const api = join(repo, 'packages/api');
+  for (const [cwd, path] of [[repo, 'packages/api'], [repo, './packages/api/'], [repo, api], [api, '.'], [api, api]]) {
+    assert.equal(header(cwd, path), 'all tracked files in packages/api', path);
+  }
+  assert.equal(header(api, '../*'), 'all tracked files in packages/*');
+  for (const path of ['.', repo]) assert.equal(header(repo, path, 'packages/api'), 'all tracked files');
+  assert.equal(header(repo, 'a\n::error::b'), 'all tracked files in a ::error::b');
+  assert.equal(header(repo, 'a'.repeat(300)), `all tracked files in ${'a'.repeat(237)}...`);
+});
+
 test('--path . at the repository root keeps every file', (t) => {
   const repo = makeRepo(t);
   mkdirSync(join(repo, 'packages/api'), { recursive: true });

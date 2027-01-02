@@ -84,8 +84,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   product-code findings such as `debug-leftover`. `integration_tests/` stays product code
   ([#1218](https://github.com/tisankanj/slop-check/pull/1218), [@jay23606](https://github.com/jay23606)).
 - With `--path`, the first line of the report names the paths, as in `all tracked files in packages/api` or
-  `changes since origin/main in packages/api`, in text and Markdown. The Action comment keeps them in its
-  `Checked:` line only
+  `changes since origin/main in packages/api`, in text and Markdown. They start at the repository root. The
+  Action comment keeps them in its `Checked:` line only
   ([#1224](https://github.com/tisankanj/slop-check/pull/1224), [@brishabkc24](https://github.com/brishabkc24)).
 - With `stats: true`, the Action no longer says that the job summary lists the findings left out of the annotations.
   It now points to `stats: false`

@@ -272,6 +272,18 @@ export function makePathFilter(root, cwd, paths = []) {
   };
 }
 
+// The `--path` values for the report header. They start at the repository root, like every file name in
+// the report, so `--path .` in two packages gives two different headers.
+function pathsFromRoot(root, cwd, paths) {
+  const base = resolve(physicalPath(root));
+  const names = paths.map((value) => {
+    const inside = pathInCheckout(resolve(physicalPath(cwd), value), base);
+    return inside === null ? value : relative(base, inside).split(sep).join('/');
+  });
+  // The root itself leaves nothing out.
+  return names.includes('') ? [] : names;
+}
+
 export function runCheck(options) {
   let baseline = openBaseline(options);
   if (options.mode === 'commit-msg') {
@@ -637,7 +649,7 @@ export function runCheck(options) {
     ...(emptyRange && { emptyRange }),
     baseMissing,
     mode: options.mode,
-    ...(hasPaths && { paths: options.paths }),
+    ...(hasPaths && { paths: pathsFromRoot(scopeRoot, options.cwd, options.paths) }),
     files: checkedFiles.length,
     skippedLarge: scanStats.skippedLarge,
     skippedBinary,

@@ -17,9 +17,14 @@ function paint(text, color, useColor) {
   return useColor ? `\x1b[${COLORS[color]}m${text}\x1b[0m` : text;
 }
 
+function cutLabel(label) {
+  // The cut can fall inside an emoji, which is two characters long.
+  return label.length > 240 ? `${label.slice(0, 237).replace(/[\uD800-\uDBFF]$/, '')}...` : label;
+}
+
 // With --path only part of the repository was checked, so the header says which part.
 function describeScope(result) {
-  const where = result.paths?.length ? ` in ${result.paths.join(', ')}` : '';
+  const where = result.paths?.length ? ` in ${cutLabel(result.paths.join(', ').replace(/\p{Cc}/gu, ' '))}` : '';
   if (result.mode === 'all') {
     return `all tracked files${where}`;
   }
@@ -687,9 +692,7 @@ export function checkedInputs({ paths, workingDirectory, config }) {
   const scope = paths.join(', ');
   const extra = details.join(', ');
   const label = scope && extra ? `${scope} (${extra})` : scope || extra;
-  // The cut can fall inside an emoji, which is two characters long.
-  const short = label.length > 240 ? `${label.slice(0, 237).replace(/[\uD800-\uDBFF]$/, '')}...` : label;
-  return `Checked: ${escapeText(short)}`;
+  return `Checked: ${escapeText(cutLabel(label))}`;
 }
 
 function findingLink(linkBase, finding) {

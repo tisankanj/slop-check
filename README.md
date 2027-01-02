@@ -923,9 +923,9 @@ A missing baseline exits with code `2`. Needs v1.12.0 or later.
 `--path` keeps only the files under the paths you give, in branch, `--staged` and `--all` mode. Paths are read
 from the folder you run the command in, and the report still shows repo-relative names. Repeat it for several
 folders. `*` and `**` work as in `ignore` (`--path 'packages/*/src'`). That gives each package in a
-monorepo its own score and its own `--max-score`. The first line of the report names the paths, as in
-`all tracked files in packages/api`, so two reports are not mistaken for one. When the paths select no file to check, for example a
-package the branch did not touch, slop-check says so on stderr and exits `0`.
+monorepo its own score and its own `--max-score`. The first line of the report names the paths from the repository
+root, as in `all tracked files in packages/api`, so two reports are not mistaken for one. When the paths select no file
+to check, for example a package the branch did not touch, slop-check says so on stderr and exits `0`.
 
 In a sparse checkout, `--all` reads tracked files outside the checkout from the Git index.
 Branch mode uses the same copy for unchanged lines such as ignore markers. Files present on
