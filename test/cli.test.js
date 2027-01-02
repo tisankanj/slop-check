@@ -1531,6 +1531,22 @@ test('--path keeps only the files under that folder', (t) => {
   assert.equal(spawnSync(process.execPath, [BIN, '--help'], { encoding: 'utf8' }).stdout.includes('--path <path>'), true);
 });
 
+test('an absolute --path through a symlink selects the same files as a relative path (#1122)', (t) => {
+  const repo = makeRepo(t);
+  const link = join(makeTempDir(t, 'slop-check-link-'), 'checkout');
+  symlinkSync(repo, link, process.platform === 'win32' ? 'junction' : 'dir');
+  mkdirSync(join(repo, 'packages/api/src'), { recursive: true });
+  commitFile(repo, 'packages/api/src/a.js', 'debugger;\n');
+  commitFile(repo, 'packages/api/other.js', 'debugger;\n');
+  const scan = (path) => run(repo, ['--all', '--json', '--max-score', '0', '--path', path]);
+  const expected = scan('packages/api/src');
+  assert.equal(expected.code, 1);
+  assert.deepEqual(JSON.parse(expected.stdout).findings.map((f) => f.file), ['packages/api/src/a.js']);
+  for (const path of ['packages/api/src', 'packages/*/src', 'packages/api/src/?.js']) {
+    assert.deepEqual(scan(join(link, path)), expected, path);
+  }
+});
+
 test('--path . at the repository root keeps every file', (t) => {
   const repo = makeRepo(t);
   mkdirSync(join(repo, 'packages/api'), { recursive: true });
