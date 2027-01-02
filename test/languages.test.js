@@ -156,8 +156,15 @@ test('isExampleFile', () => {
   for (const path of ['examples/basic/index.js', 'demo/app.js', 'fixtures/config.js', 'samples/a.js', 'demos/a.js', 'example/a.js', 'app/Example/Thing.ts']) {
     assert.equal(isExampleFile(path), true, path);
   }
+  // Underscore-prefixed example folders such as Go's `_example/` and `_examples/` (#1197).
+  for (const path of ['_example/main.go', 'pkg/_example/client/main.go', '_examples/basic/main.go', 'cmd/_examples/http/main.go', '__examples__/basic/index.js', 'pkg/__examples__/server/main.go']) {
+    assert.equal(isExampleFile(path), true, path);
+  }
   assert.equal(isExampleFile('src/examples-list.js'), false);
   assert.equal(isExampleFile('src/exampleThing.js'), false);
+  for (const path of ['my_examples_service/main.go', 'src/my_examples_service/handler.go', 'src/_example.go', 'src/_examples.go', 'src/__examples__.js']) {
+    assert.equal(isExampleFile(path), false, path);
+  }
   // Under java/ or kotlin/ the folders are a package name, and com.example is a real app's package.
   assert.equal(isExampleFile('src/main/java/com/example/demo/DemoApplication.java'), false);
   assert.equal(isExampleFile('app/src/main/kotlin/com/example/myapp/MainActivity.kt'), false);
