@@ -999,6 +999,7 @@ limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 
 `--json` prints `{ score, label, maxScore, maxFindings, maxWarnings, failOn, passed, base, mode, files, skippedLarge, skippedBinary, suppressedFiles, suppressed, addedLines, findings }`,
 `baselined`, the number of hidden findings, when a baseline is read, `staleBaseline`, the number of baseline entries that match nothing, `unusedIgnores` with `--report-unused-ignores`, and `range` when you give one.
+In branch mode, `baseMissing` is `true` if no base branch was found and only uncommitted changes were checked. It is `false` otherwise and is omitted in other modes.
 `suppressed` counts findings hidden by `slop-check-ignore` markers, and `suppressedFiles` counts files skipped by whole-file markers.
 `maxScore`, `maxFindings` and `maxWarnings` (v1.13.0 or later) are the active limits (`number` or `null`), `failOn` is the active severity
 level (`"high"`, `"medium"`, `"low"` or `null`), and `passed` is `true` when the score does

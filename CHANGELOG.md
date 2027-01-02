@@ -7,6 +7,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Added
 
+- Branch reports from `--json` and `check()` include `baseMissing` so callers can tell when only uncommitted changes were checked because no base branch was found
+  ([#1231](https://github.com/tisankanj/slop-check/pull/1231), [@resassance](https://github.com/resassance)).
 - New option `--hook claude` runs slop-check as a Claude Code hook without a wrapper script: over a limit it exits `2`
   with the report on stderr, a usage, config or git error exits `1`, and a turn is refused only once
   ([#1222](https://github.com/tisankanj/slop-check/pull/1222), [@Nitjsefnie](https://github.com/Nitjsefnie)).

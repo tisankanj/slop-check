@@ -66,6 +66,24 @@ test('check() returns the fields of --json in each mode (#387)', (t) => {
   assert.equal(check({ cwd: makeTempDir(t, 'slop-check-api-'), mode: 'stdin', diffText: DIFF }).score > 0, true);
 });
 
+test('branch reports distinguish a missing base from a clean branch (#1202)', (t) => {
+  const cwd = makeRepo(t);
+  const onMain = check({ cwd });
+  assert.equal(onMain.base, null);
+  assert.equal(onMain.baseMissing, false);
+
+  git(cwd, 'branch', '-m', 'trunk');
+  commitFile(cwd, 'a.js', 'debugger;\n');
+  const result = check({ cwd, maxScore: 0 });
+  assert.equal(result.baseMissing, true);
+  assert.equal(result.passed, true);
+  assert.equal(result.files, 0);
+  const cli = spawnSync(process.execPath, [BIN, '--json', '--max-score', '0'], { cwd, encoding: 'utf8' });
+  assert.equal(cli.status, 0);
+  assert.equal(JSON.parse(cli.stdout).baseMissing, true);
+  assert.equal(Object.hasOwn(check({ cwd, mode: 'all' }), 'baseMissing'), false);
+});
+
 test('check() rejects an empty path without changing an empty list or a folder (#937)', (t) => {
   const cwd = makeRepo(t);
   mkdirSync(join(cwd, 'app'));
