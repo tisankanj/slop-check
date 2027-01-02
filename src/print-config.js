@@ -92,7 +92,7 @@ function ruleRows(path, rulePaths, config, ignoredByMarker, firstLine = '') {
   return rules.map((rule) => {
     const { value, from } = settings.get(rule.id);
     const notes = [ruleSource(rule.id, from, config)];
-    if (ignoredByMarker?.has(rule.id)) {
+    if (ignoredByMarker?.has(rule.id) && rule.id !== 'unexplained-ignore') {
       notes.push('slop-check-ignore-file in the file hides it');
     } else if (value !== 'off' && rule.scope === 'commit') {
       notes.push('reads commit messages only');
@@ -153,7 +153,8 @@ export function describeFile(root, path, config) {
   const knownRuleIds = knownIdsFor(customRulesOf(config));
   const ignored = ignoredRulesForFile(parts.flatMap((part) => markerContext(part.path, part.lines, true, config.languages).lines), knownRuleIds);
   if (ignored === 'all') {
-    return notChecked('slop-check-ignore-file in the file');
+    const isRead = ruleSettings(config, path).get('unexplained-ignore').value !== 'off';
+    return notChecked(`slop-check-ignore-file in the file${isRead ? ', only unexplained-ignore reads it' : ''}`);
   }
   if (parts.length === 0) {
     return notChecked('the notebook has no code or Markdown cells');

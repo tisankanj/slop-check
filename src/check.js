@@ -24,6 +24,7 @@ export function attachLineText(finding, text, hasSecret = false) {
   return finding;
 }
 const KNOWN_RULE_IDS = new Set(RULES.map((rule) => rule.id));
+const UNEXPLAINED = RULES.find((rule) => rule.id === 'unexplained-ignore');
 // Stops before `-->`, `--}}`, or `%>` so a block comment closing without a space keeps the last rule id.
 const RULE_WORD = String.raw`([a-z0-9]+(?:-[a-z0-9]+)*)(?=-->|--\}\}|[-_]?%>|$|[^a-z0-9-])`;
 const FIRST_RULE_WORD = new RegExp(`^\\s+${RULE_WORD}`);
@@ -103,6 +104,28 @@ const IGNORE_END_WORD = new RegExp(`${IGNORE_MARKER}-end(?![\\w-])`);
 function readMarker(pattern, text, knownRuleIds = KNOWN_RULE_IDS) {
   const match = pattern.exec(text);
   return match ? ignoredRulesAfter(text.slice(match.index + match[0].length), knownRuleIds) : null;
+}
+
+const WRITTEN_MARKER = new RegExp(`${COMMENT_OPENER}${IGNORE_MARKER}(?:-(?:file|start|next-line))?(?![\\w-])`, 'g');
+const MARKER_TEXT_END = new RegExp(`\\*/|--!?>|--\\}\\}|[-_]?%>|\\]\\]|-\\}|[#%]\\}|${IGNORE_MARKER}`);
+
+// A reason stands after `--` in the comment of its marker, as in an ESLint directive.
+function hasReason(afterMarker) {
+  return /\s--.*[\p{L}\p{N}]/u.test(afterMarker.split(MARKER_TEXT_END, 1)[0]);
+}
+
+// A line marker also works in a sentence or a string that only names it. Such a line counts when the
+// marker hides a finding on it, so `ownRules` gives the rules with a finding there.
+function lacksReason(text, ownRules, knownRuleIds) {
+  if (!text.includes(IGNORE_MARKER)) return false;
+  for (const match of text.matchAll(WRITTEN_MARKER)) {
+    if (!hasReason(text.slice(match.index + match[0].length))) return true;
+  }
+  const own = text.replace(NEXT_LINE_MARKER, '');
+  const ignored = ignoredRulesFor(own, knownRuleIds);
+  const afterMarker = own.slice(own.indexOf(IGNORE_MARKER) + IGNORE_MARKER.length);
+  if (!ignored || /^-end(?![\w-])/.test(afterMarker) || hasReason(afterMarker)) return false;
+  return [...ownRules()].some((id) => ignored === 'all' || ignored.has(id));
 }
 
 function mergeIgnored(first, second) {
@@ -243,7 +266,8 @@ function findingsAfterDeleting(parts, enabled, isDeleted, customRules = []) {
   if (ignored === 'all') {
     return [];
   }
-  const rules = ignored ? new Set([...enabled].filter((id) => !ignored.has(id))) : enabled;
+  // A missing reason does not depend on what a marker hides, so it keeps no marker needed.
+  const rules = new Set([...enabled].filter((id) => id !== UNEXPLAINED.id && !ignored?.has(id)));
   return copies.flatMap(({ part, lines, numbers }) => checkFile({ ...part, lines }, rules, undefined, part.path, null, customRules)
     .map(({ rule, line }) => ({ part, rule, line: numbers[line - 1] })));
 }
@@ -1524,8 +1548,18 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
   const { fenced } = context;
   const ignoreLines = file.skipMarkers ? [] : context.lines;
   const fileIgnored = file.skipMarkers ? null : mergeIgnored(ignoredRulesForFile(ignoreLines, knownRuleIds), file.fileIgnored || null);
+  const readMarkerText = ({ number, text }) => (file.fenceKnown !== false && fenced?.has(number) ? text.replace(EXAMPLE_SCOPE, '') : text);
+  let foundByLine = null;
+  const rulesWithoutMarkers = () => {
+    foundByLine ??= rulesByLine(file, allEnabled, customRules);
+    return foundByLine;
+  };
+  const unexplained = file.skipMarkers || !allEnabled.has(UNEXPLAINED.id) ? [] : file.lines
+    .filter((line) => lacksReason(readMarkerText(line), () => rulesWithoutMarkers().get(line.number) ?? [], knownRuleIds)
+      && !baseline?.hides(UNEXPLAINED.id, path, line.text))
+    .map((line) => attachLineText({ rule: UNEXPLAINED.id, weight: UNEXPLAINED.weight, message: UNEXPLAINED.message, file: file.path, line: line.number }, line.text.trim()));
   if (fileIgnored === 'all') {
-    return [];
+    return unexplained;
   }
   const blocks = findIgnoredBlocks(ignoreLines, knownRuleIds);
   const nextLine = findNextLineIgnored(ignoreLines, knownRuleIds);
@@ -1603,8 +1637,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
 
   for (let i = 0; i < file.lines.length; i += 1) {
     const line = file.lines[i];
-    const markerText = file.fenceKnown !== false && fenced?.has(line.number) ? line.text.replace(EXAMPLE_SCOPE, '') : line.text;
-    const ownIgnored = file.skipMarkers ? null : ignoredRulesFor(markerText, knownRuleIds);
+    const ownIgnored = file.skipMarkers ? null : ignoredRulesFor(readMarkerText(line), knownRuleIds);
     const ignored = mergeIgnored(mergeIgnored(ownIgnored, blocks.get(line.number)?.rules), nextLine.get(line.number));
     if (line.text.length > MAX_LINE_LENGTH) {
       continue;
@@ -1699,7 +1732,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
   }
 
   if (hiddenRulesByLine.size > 0) {
-    const wouldBe = rulesByLine(file, allEnabled, customRules);
+    const wouldBe = rulesWithoutMarkers();
     const reported = new Set(findings.map((finding) => `${finding.rule}:${finding.line}`));
     for (const [lineNumber, hidden] of hiddenRulesByLine) {
       const found = wouldBe.get(lineNumber);
@@ -1712,7 +1745,7 @@ export function checkFile(file, allEnabled, baseline, path = file.path, stats = 
     }
   }
 
-  return findings;
+  return unexplained.length > 0 ? [...unexplained, ...findings].sort((a, b) => a.line - b.line) : findings;
 }
 
 // Commit messages are plain text, so only rules that also read markdown apply,

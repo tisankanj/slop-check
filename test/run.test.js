@@ -1406,6 +1406,43 @@ test('a file skipped by slop-check-ignore-file is counted as skipped, not as che
   assert.equal(result.addedLines, 0);
 });
 
+test('unexplained-ignore reads a file that its marker skips, in every mode (#695)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'a.js', 'save();\n');
+  git(dir, 'checkout', '-q', '-b', 'feature');
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"rules":{"unexplained-ignore":"on"}}');
+  writeFileSync(join(dir, 'a.js'), '// slop-check-ignore-file\nsave();\ndebugger;\n');
+  git(dir, 'add', 'a.js');
+  for (const mode of ['branch', 'staged', 'all']) {
+    const result = runCheck({ cwd: dir, mode, paths: ['a.js'] });
+    assert.deepEqual(result.findings.map((f) => [f.rule, f.file, f.line]), [['unexplained-ignore', 'a.js', 1]], mode);
+    assert.deepEqual([result.files, result.addedLines, result.suppressedFiles], [0, 0, 1], mode);
+  }
+
+  commitFile(dir, 'a.js', '// slop-check-ignore-file\nsave();\n');
+  git(dir, 'checkout', '-q', '-b', 'later');
+  commitFile(dir, 'a.js', '// slop-check-ignore-file\nsave();\nload();\n');
+  assert.deepEqual(runCheck({ cwd: dir, mode: 'branch', ref: 'feature..later' }).findings, [], 'an old marker is not new in a diff');
+
+  const cells = ['load()', '# slop-check-ignore-file'].map((source) => ({ cell_type: 'code', source }));
+  commitFile(dir, 'n.ipynb', JSON.stringify({ cells }));
+  const notebook = runCheck({ cwd: dir, mode: 'all', paths: ['n.ipynb'], notebooks: true });
+  assert.deepEqual(notebook.findings.map((f) => [f.rule, f.file, f.cell, f.line]), [['unexplained-ignore', 'n.ipynb', 2, 1]]);
+  assert.deepEqual([notebook.files, notebook.ignoredFiles], [0, 1]);
+});
+
+test('unexplained-ignore can be a warning and go to the baseline, and is not counted as hidden (#695)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"rules":{"unexplained-ignore":"warn"}}');
+  commitFile(dir, 'a.js', '// slop-check-ignore-next-line\ndebugger;\n');
+  const result = runCheck({ cwd: dir, mode: 'all' });
+  assert.deepEqual(result.findings.map((f) => [f.rule, f.level]), [['unexplained-ignore', 'warn']]);
+  assert.deepEqual([result.score, result.suppressed], [0, 1]);
+
+  runCheck({ cwd: dir, mode: 'all', updateBaseline: 'baseline.json' });
+  assert.deepEqual(runCheck({ cwd: dir, mode: 'all', baseline: 'baseline.json' }).findings, []);
+});
+
 test('the report counts findings hidden by line, next-line and block markers (#476)', (t) => {
   const dir = makeRepo(t);
   git(dir, 'checkout', '-q', '-b', 'feature');
@@ -2133,6 +2170,13 @@ test('an ignore marker is unused when it hides no finding (#386)', (t) => {
     '// slop-check-ignore-end',
     'debugger;',
   ]), [[2, ''], [5, '-next-line'], [10, '-start']]);
+});
+
+test('unexplained-ignore keeps no marker needed, and no marker can hide it (#695)', (t) => {
+  const config = { rules: { 'unexplained-ignore': 'on' } };
+  // `em-dash` is off, so its marker stays and still has no reason once the file marker is gone.
+  assert.deepEqual(unusedIgnores(t, ['// slop-check-ignore-file', 'load();', 'save(); // slop-check-ignore em-dash'], { config }), [[1, '-file']]);
+  assert.deepEqual(unusedIgnores(t, ['save(); // slop-check-ignore unexplained-ignore'], { config }), [[1, '', 'unexplained-ignore']]);
 });
 
 test('a marker that is needed once its own comment is gone is not unused (#386)', (t) => {

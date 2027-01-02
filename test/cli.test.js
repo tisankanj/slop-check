@@ -2616,6 +2616,15 @@ test('--print-config explains files outside a sparse checkout from the index (#9
   }
 });
 
+test('--print-config says that a file marker does not hide unexplained-ignore (#695)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"rules":{"unexplained-ignore":"on"}}');
+  writeFileSync(join(dir, 'a.js'), '// slop-check-ignore-file unexplained-ignore\n');
+  assert.match(run(dir, ['--print-config', 'a.js']).stdout, /^on +unexplained-ignore +rules of \.slopcheckrc\.json$/m);
+  writeFileSync(join(dir, 'a.js'), '// slop-check-ignore-file\n');
+  assert.match(run(dir, ['--print-config', 'a.js']).stdout, /^a\.js is not checked: slop-check-ignore-file in the file, only unexplained-ignore reads it\n/);
+});
+
 test('--print-config lists each rule with the setting that decides it (#385)', (t) => {
   const dir = makeRepo(t);
   mkdirSync(join(dir, 'sub'));

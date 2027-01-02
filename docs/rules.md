@@ -659,6 +659,32 @@ Not flagged: any suppression that names a rule or warning id, such as
 `// eslint-disable-next-line no-console`, `# noqa: E501`, `//nolint:errcheck`,
 `@SuppressWarnings("unchecked")` and `#pragma warning disable CS0168`.
 
+## unexplained-ignore
+
+Low. **Off by default.**
+
+Catches a `slop-check-ignore`, `slop-check-ignore-next-line`, `slop-check-ignore-file` or `slop-check-ignore-start`
+marker that gives no reason. A reason is text after `--` on the same line, behind the rule ids if there are any.
+A `slop-check-ignore-end` marker needs none.
+
+No marker hides this rule, and it reads the files that `slop-check-ignore-file` skips. As with the other rules, a
+diff shows only the markers on added lines. `slop-check-ignore` inside a sentence or a string counts only when it hides
+a finding on its line. Markers in commit messages are not read.
+
+Why: the report counts what the markers hide, but a reviewer cannot tell a sample on purpose from a shortcut.
+
+Why it is off: a marker without a reason was always valid. Turn it on if your team wants a reason for each.
+
+```js
+// Bad
+// slop-check-ignore-next-line debug-leftover
+debugger;
+
+// Good
+// slop-check-ignore-next-line debug-leftover -- opens the inspector for support
+debugger;
+```
+
 ## change-history-comment
 
 Medium. On by default.

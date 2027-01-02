@@ -301,6 +301,15 @@
           ],
           "description": "Linter silenced without naming a rule. Name the rule or fix the warning."
         },
+        "unexplained-ignore": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off",
+            "warn"
+          ],
+          "description": "Give this ignore marker a reason after two dashes."
+        },
         "change-history-comment": {
           "type": "string",
           "enum": [

@@ -2449,6 +2449,16 @@ export const RULES = [
     check: isLintEscape,
   },
   {
+    id: 'unexplained-ignore',
+    weight: LOW,
+    defaultOn: false,
+    scope: 'line',
+    message: 'Give this ignore marker a reason after two dashes.',
+    appliesTo: (file) => file.path !== '',
+    // `checkFile()` reads the markers, since none of them may hide this rule.
+    check: () => false,
+  },
+  {
     id: 'change-history-comment',
     weight: MEDIUM,
     defaultOn: true,
