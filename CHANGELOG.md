@@ -87,6 +87,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   `changes since origin/main in packages/api`, in text and Markdown. They start at the repository root. The
   Action comment keeps them in its `Checked:` line only
   ([#1224](https://github.com/tisankanj/slop-check/pull/1224), [@brishabkc24](https://github.com/brishabkc24)).
+- The Action no longer warns that a pull request added baseline entries when it only upgraded the file from
+  version 1 to version 2. A new finding or an extra copy of an existing finding still triggers the warning
+  ([#1229](https://github.com/tisankanj/slop-check/pull/1229), [@8ball-1](https://github.com/8ball-1)).
 - With `stats: true`, the Action no longer says that the job summary lists the findings left out of the annotations.
   It now points to `stats: false`
   ([#1208](https://github.com/tisankanj/slop-check/pull/1208), [@cigdemsehitoglu](https://github.com/cigdemsehitoglu)).
