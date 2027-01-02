@@ -988,6 +988,27 @@ test('maxFindings comes from the config, and both failed limits share one error 
   assert.equal(input.result.failed, false);
 });
 
+test('limits name the config file that sets them, including extends (#1201)', async (t) => {
+  const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false' } });
+  commitFile(repo, 'team.json', JSON.stringify({ maxScore: 10, maxFindings: 0, maxWarnings: 0 }));
+  commitFile(repo, '.slopcheckrc.json', JSON.stringify({ extends: './team.json' }));
+  const both = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.match(both.output, /max-score 10 \(from team\.json\)/);
+  assert.match(both.output, /max-findings 0 \(from team\.json\)/);
+
+  commitFile(repo, '.slopcheckrc.json', JSON.stringify({
+    extends: './team.json', rules: { 'empty-catch': 'warn' },
+  }));
+  const warning = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.match(warning.output, /max-warnings 0 \(from team\.json\)/);
+
+  commitFile(repo, '.slopcheckrc.json', JSON.stringify({ extends: './team.json', maxScore: 0 }));
+  env['INPUT_MAX-FINDINGS'] = '0';
+  const overrides = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.match(overrides.output, /max-score 0 \(from \.slopcheckrc\.json\)/);
+  assert.match(overrides.output, /max-findings 0 \(from action input\)/);
+});
+
 test('an invalid max-findings fails with a clear error', async (t) => {
   for (const value of ['many', '0x1e', '1e1', '-1']) {
     const { repo, env } = setup(t, { inputs: { 'INPUT_MAX-FINDINGS': value, INPUT_COMMENT: 'false' } });

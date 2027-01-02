@@ -86,6 +86,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ### Fixed
 
+- The Action names the config file that supplies an exceeded score, findings or warnings limit, including files in `extends`
+  ([#1235](https://github.com/tisankanj/slop-check/pull/1235), [@paslin](https://github.com/paslin)).
+
 - Files in `integration-tests/`, `e2e-tests/`, `unit-tests/` and `unittests/` folders are test files, so they no longer get
   product-code findings such as `debug-leftover`. `integration_tests/` stays product code
   ([#1218](https://github.com/tisankanj/slop-check/pull/1218), [@jay23606](https://github.com/jay23606)).

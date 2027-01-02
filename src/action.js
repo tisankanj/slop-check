@@ -864,16 +864,21 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     }
   }
 
-  const sourceOf = (input) => escapeMessage(input === null ? (inputs.config || '.slopcheckrc.json') : 'action input');
+  const sourceOf = (key, input) => {
+    if (input !== null) return 'action input';
+    const part = config.parts.findLast((item) => item[key] !== null);
+    const source = part && part !== config.parts.at(-1) ? part.name : (inputs.config || CONFIG_FILE);
+    return escapeMessage(source);
+  };
   const limitErrors = [];
   if (scoreLimitHit) {
-    limitErrors.push(`Slop score ${result.score} is above max-score ${maxScore} (from ${sourceOf(inputs.maxScore)}).`);
+    limitErrors.push(`Slop score ${result.score} is above max-score ${maxScore} (from ${sourceOf('maxScore', inputs.maxScore)}).`);
   }
   if (findingsLimitHit) {
-    limitErrors.push(`${findingsAre(enforced.length)} above max-findings ${maxFindings} (from ${sourceOf(inputs.maxFindings)}).`);
+    limitErrors.push(`${findingsAre(enforced.length)} above max-findings ${maxFindings} (from ${sourceOf('maxFindings', inputs.maxFindings)}).`);
   }
   if (warningsLimitHit) {
-    limitErrors.push(`${warningsAre(warningCount)} above max-warnings ${maxWarnings} (from ${sourceOf(null)}).`);
+    limitErrors.push(`${warningsAre(warningCount)} above max-warnings ${maxWarnings} (from ${sourceOf('maxWarnings', null)}).`);
   }
   // One line for all limit failures, since GitHub shows only 10 errors and up to 8 of them are findings.
   if (limitErrors.length > 0) {
