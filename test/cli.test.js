@@ -2338,6 +2338,23 @@ test('--report-unused-ignores needs --all (#386)', (t) => {
   }
 });
 
+test('Markdown names unused ignores only when they fail the run (#1154)', (t) => {
+  const dir = makeRepo(t);
+  commitFile(dir, 'a.js', 'save(); // slop-check-ignore\n');
+  const markdown = (...args) => run(dir, ['--all', '--format', 'markdown', ...args]);
+
+  const report = markdown('--report-unused-ignores');
+  assert.equal(report.code, 0);
+  assert.doesNotMatch(report.stdout, /^Failed /m);
+  const failed = markdown('--fail-on-unused-ignores');
+  assert.equal(failed.code, 1);
+  assert.match(failed.stdout, /^Failed `fail-on-unused-ignores`\.$/m);
+
+  commitFile(dir, 'b.js', 'debugger;\n');
+  const both = markdown('--fail-on-unused-ignores', '--max-score', '0');
+  assert.match(both.stdout, /^Failed `max-score 0` and `fail-on-unused-ignores`\.$/m);
+});
+
 test('--fail-on-unused-ignores turns on the report and exits 1 when unused markers exist (#974)', (t) => {
   const dir = makeRepo(t);
   commitFile(dir, 'used.js', 'try { a(); } catch (e) {} // slop-check-ignore empty-catch\n');

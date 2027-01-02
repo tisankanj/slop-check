@@ -753,6 +753,7 @@ function renderMarkdown(result, text, options, fence) {
   if (options.findingsLimitHit) failed.push(`\`max-findings ${options.maxFindings}\``);
   if (options.warningsLimitHit) failed.push(`\`max-warnings ${options.maxWarnings}\``);
   if (options.failOnHit) failed.push(`\`fail-on ${options.failOn}\``);
+  if (options.unusedIgnoresHit) failed.push('`fail-on-unused-ignores`');
   if (failed.length) lines.push(`Failed ${failed.join(', ').replace(/, (?=[^,]*$)/, ' and ')}.`, '');
   if (options.configChanged) lines.push('This pull request changes the slop-check config.', '');
   if (options.baselineChanged) lines.push('This pull request adds entries to the slop-check baseline.', '');

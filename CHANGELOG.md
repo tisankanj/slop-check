@@ -103,6 +103,8 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   ([#1080](https://github.com/tisankanj/slop-check/pull/1080), [@DonFazen](https://github.com/DonFazen)).
 - `placeholder-value` skips `_example`, `_examples` and `__examples__` folders to avoid false positive findings
   ([#1211](https://github.com/tisankanj/slop-check/pull/1211), [@Kswami3](https://github.com/Kswami3)).
+- Markdown reports now list `fail-on-unused-ignores` alongside the other failed limits when unused markers fail a run
+  ([#1213](https://github.com/tisankanj/slop-check/pull/1213), [@manjunath-2007](https://github.com/manjunath-2007)).
 
 ## [1.12.0] - 2026-12-31
 

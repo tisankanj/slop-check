@@ -670,7 +670,8 @@ function main() {
 
   const options = {
     maxScore, maxFindings, maxWarnings, failOn, passed,
-    scoreLimitHit, counted, warningCount, findingsLimitHit, warningsLimitHit, failOnHit, stats: flags.stats, showSource: flags['show-source'],
+    scoreLimitHit, counted, warningCount, findingsLimitHit, warningsLimitHit, failOnHit, unusedIgnoresHit,
+    stats: flags.stats, showSource: flags['show-source'],
   };
   if (flags.output !== undefined) {
     writeReport(flags.output, selectedReport(result, flags, options));
