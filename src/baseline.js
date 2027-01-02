@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, normalize, relative, resolve, sep } from 'node:path';
-import { SlopCheckError } from './git.js';
+import { git, SlopCheckError } from './git.js';
 
 const HEX64 = /^[a-f0-9]{64}$/;
 
@@ -32,6 +32,32 @@ export function openRepoBaseline(root, file) {
     throw new SlopCheckError(`Cannot read baseline ${file}: ${error.message}`);
   }
   return openBaseline({ cwd: root, mode: 'all', baseline: path });
+}
+
+// Whether the baseline in use has entries it did not have at `revision`. `changed` holds the paths
+// that differ. Fewer entries hide less, so a baseline that only loses some has not grown.
+export function baselineGrew(root, file, revision, changed) {
+  const path = realpathSync(resolve(root, file));
+  const gitPath = (name) => normalize(name).split(sep).join('/');
+  const target = gitPath(relative(realpathSync(root), path));
+  // Git lists a link by its own name, and the file behind it by another.
+  const link = gitPath(file);
+  if (link !== target && changed.has(link)) return true;
+  if (!changed.has(target)) return false;
+  // The file and the key decide what an entry hides after a rename, so they count as well as the id.
+  const entriesOf = (text) => JSON.parse(text).findings.map((entry) => JSON.stringify([entry.id ?? entry, entry.file, entry.key]));
+  const left = new Map();
+  try {
+    for (const entry of entriesOf(git(['show', `${revision}:${target}`], root))) left.set(entry, (left.get(entry) || 0) + 1);
+  } catch {
+    // No baseline to read there, so every entry is new.
+    left.clear();
+  }
+  return entriesOf(readFileSync(path, 'utf8')).some((entry) => {
+    const count = left.get(entry) || 0;
+    left.set(entry, count - 1);
+    return count <= 0;
+  });
 }
 
 function isV2Entry(entry) {

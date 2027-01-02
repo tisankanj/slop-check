@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runAction } from '../src/action.js';
@@ -1269,7 +1269,7 @@ test('a full-history checkout with scope all gives no missing-history warning on
   const { repo, env } = setup(t, { inputs: { INPUT_SCOPE: 'all', INPUT_COMMENT: 'false' } });
   commitFile(repo, '.slopcheckrc.json', '{ "maxScore": 100 }');
   const { output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
-  assert.doesNotMatch(output, /Cannot determine PR config changes/);
+  assert.doesNotMatch(output, /Cannot determine PR config or baseline changes/);
   assert.match(output, /::warning::.*This pull request changes the slop-check config\./);
 });
 
@@ -1277,7 +1277,7 @@ test('a shallow checkout with scope all warns when the PR base history is missin
   const event = { pull_request: { number: 7, base: { sha: 'deadbeef'.repeat(5) } } };
   const { repo, env } = setup(t, { event, inputs: { INPUT_SCOPE: 'all', INPUT_COMMENT: 'false' } });
   const { output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
-  assert.match(output, /::warning::slop-check: Cannot determine PR config changes without its base history\./);
+  assert.match(output, /::warning::slop-check: Cannot determine PR config or baseline changes without its base history\./);
 });
 
 test('a config change only on the updated base branch is not a PR change', async (t) => {
@@ -1346,6 +1346,73 @@ test('a config change still warns in the summary when comments are off (#486)', 
   const { output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
   assert.match(output, /::warning::.*This pull request changes the slop-check config\./);
   assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^This pull request changes the slop-check config\.$/m);
+});
+
+// The report of a `scope: all` run on a pull request that changes the baseline `before` to `after`.
+async function reportBaselineChange(t, before, after, { link = false } = {}) {
+  const { repo, env } = setup(t, { inputs: { INPUT_SCOPE: 'all', INPUT_COMMENT: 'on-findings', INPUT_BASELINE: link ? 'link.json' : './known.json' } });
+  runCheck({ cwd: repo, mode: 'all', updateBaseline: 'known.json' });
+  const [known] = JSON.parse(readFileSync(join(repo, 'known.json'), 'utf8')).findings;
+  rmSync(join(repo, 'known.json'));
+  const save = (change) => {
+    if (change) commitFile(repo, 'known.json', `${JSON.stringify(change(known))}\n`);
+    else commitFile(repo, 'notes.txt', 'nothing to see\n');
+  };
+  if (link) symlinkSync('known.json', join(repo, 'link.json'));
+  save(before);
+  writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({
+    pull_request: { number: 7, base: { sha: git(repo, 'rev-parse', 'HEAD').trim() } },
+  }));
+  save(after);
+  const { calls, fetchFn } = fakeFetch([{ status: 200, json: [] }, { status: 201, json: {} }]);
+  const { result, output } = await captureStdout(() => runAction({ env, fetchFn, cwd: repo }));
+  assert.deepEqual(result, { score: 0, failed: false });
+  return { output, summary: readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), comment: calls[1]?.body.body ?? '' };
+}
+
+const v2 = (...change) => (known) => ({ version: 2, findings: change.map((entry) => ({ ...known, ...entry })) });
+const OTHER = { id: 'a'.repeat(64) };
+
+test('a pull request that adds entries to the baseline in use warns (#649)', async (t) => {
+  for (const [before, after] of [
+    [null, v2({})],
+    [v2({}), v2({}, OTHER)],
+    [v2({}), v2({}, {})],
+    // After a rename the file and the key of an entry decide what it hides.
+    [v2({}), v2({ file: 'gone.js' })],
+    [v2({}), v2({ key: OTHER.id })],
+    [() => ({ findings: 'none' }), v2({})],
+  ]) {
+    const { output, summary, comment } = await reportBaselineChange(t, before, after);
+    assert.match(output, /^::warning::slop-check: This pull request adds entries to the slop-check baseline\.$/m);
+    assert.match(summary, /^This pull request adds entries to the slop-check baseline\.$/m);
+    assert.match(comment, /^This pull request adds entries to the slop-check baseline\.$/m);
+  }
+});
+
+test('a pull request that adds nothing to the baseline does not warn (#649)', async (t) => {
+  const v1 = (...ids) => (known) => ({ version: 1, findings: [known.id, ...ids] });
+  for (const [before, after] of [
+    [v2({}), null],
+    [v2({}, OTHER), v2({})],
+    [v2({}, OTHER), v2(OTHER, {})],
+    [v1(OTHER.id), v1()],
+  ]) {
+    const { output, summary, comment } = await reportBaselineChange(t, before, after);
+    assert.doesNotMatch(output + summary + comment, /slop-check baseline/);
+  }
+});
+
+test('a change to the baseline behind a link warns (#649)', { skip: process.platform === 'win32' }, async (t) => {
+  const { output } = await reportBaselineChange(t, v2({}), v2({}, OTHER), { link: true });
+  assert.match(output, /::warning::.*adds entries to the slop-check baseline/);
+});
+
+test('a baseline file that is not in use does not warn (#649)', async (t) => {
+  const { repo, env } = setup(t, { inputs: { INPUT_SCOPE: 'all' } });
+  commitFile(repo, 'known.json', '{"version":1,"findings":[]}');
+  const { output } = await captureStdout(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.doesNotMatch(output, /slop-check baseline/);
 });
 
 test('pull-request-text checks the title and description and skips fences and comments (#390)', async (t) => {
@@ -1896,6 +1963,32 @@ test('reports the annotation limit only when file findings exceed it', async (t)
       'slop-check: Annotated 11 of 12 file findings. See the job summary for the rest.',
     ]);
   }
+});
+
+test('stats annotation hints point to the full report when stats are enabled', async (t) => {
+  const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false' } });
+  commitFile(repo, 'many.js', 'try { run(); } catch (error) {}\n'.repeat(10));
+
+  async function outputFor(stats) {
+    const { output } = await captureStdout(() => runAction({
+      env: { ...env, INPUT_STATS: stats },
+      fetchFn: fakeFetch([]).fetchFn,
+      cwd: repo,
+    }));
+    return output;
+  }
+
+  const withStats = await outputFor('true');
+  assert.match(
+    withStats,
+    /Annotated \d+ of \d+ file findings\. Set stats: false to see the omitted findings in the job summary\./,
+  );
+
+  const withoutStats = await outputFor('false');
+  assert.match(
+    withoutStats,
+    /Annotated \d+ of \d+ file findings\. See the job summary for the rest\./,
+  );
 });
 
 test('escapes commas and percent signs in file paths for annotations', async (t) => {
@@ -2704,4 +2797,39 @@ test('force push of a feature branch still compares with the default branch and 
   }));
   const tagRun = await captureStdout(() => runAction({ env: tagSetup.env, fetchFn: fakeFetch([]).fetchFn, cwd: tagSetup.repo }));
   assert.deepEqual(tagRun.result, { score: 0, failed: false });
+});
+
+test('base accepts a full refs/heads/ ref and prefers origin/<name>', async (t) => {
+  const { repo, env } = setup(t, {
+    eventName: 'merge_group',
+    event: {},
+    inputs: { INPUT_BASE: 'refs/heads/main', INPUT_COMMENT: 'false' },
+  });
+  const remote = makeTempDir(t, 'slop-check-remote-');
+  git(remote, 'init', '-q', '--bare');
+  git(repo, 'remote', 'add', 'origin', remote);
+  git(repo, 'push', '-q', 'origin', 'main');
+  git(repo, 'branch', '-q', '-D', 'main');
+  const result = await quietly(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(result, { score: 25, failed: false });
+});
+
+test('base with a missing refs/heads/ branch fails with exit code 2', async (t) => {
+  const { repo, env } = setup(t, {
+    inputs: { INPUT_BASE: 'refs/heads/does-not-exist', INPUT_COMMENT: 'false' },
+  });
+  const { result, output } = await captureStdout(() =>
+    runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo })
+  );
+  assert.deepEqual(result, { score: null, failed: true, exitCode: 2 });
+  assert.match(output, /::error::.*base "refs\/heads\/does-not-exist"/);
+});
+
+test('base accepts a full refs/tags/ ref', async (t) => {
+  const { repo, env } = setup(t, {
+    inputs: { INPUT_BASE: 'refs/tags/v1.0.0', INPUT_COMMENT: 'false' },
+  });
+  git(repo, 'tag', 'v1.0.0', 'main');
+  const result = await quietly(() => runAction({ env, fetchFn: fakeFetch([]).fetchFn, cwd: repo }));
+  assert.deepEqual(result, { score: 25, failed: false });
 });

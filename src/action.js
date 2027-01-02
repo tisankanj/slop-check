@@ -4,6 +4,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, constants, lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, normalize, relative, resolve, sep } from 'node:path';
+import { baselineGrew } from './baseline.js';
 import { CONFIG_FILE, customRulesOf, enabledRules, loadConfig, loadConfigFile, warnRules } from './config.js';
 import { checkPullRequestText } from './check.js';
 import { changedPaths, commitExists, findBaseFromSha, findRepoRoot, git, headContains, isShallowRepository, SlopCheckError } from './git.js';
@@ -140,7 +141,8 @@ function usesDefaultBranchBase(eventName, event) {
 }
 
 function findBranchRef(root, name) {
-  for (const candidate of [`origin/${name}`, name]) {
+  const branchName = name.replace(/^refs\/heads\//, '');
+  for (const candidate of [`origin/${branchName}`, branchName]) {
     if (commitExists(root, candidate)) {
       return candidate;
     }
@@ -215,8 +217,9 @@ function writeLog(text) {
   process.stdout.write(`::stop-commands::${token}\n${text}::${token}::\n`);
 }
 
-function writeAnnotations(findings) {
-  for (const line of formatAnnotations(findings)) {
+function writeAnnotations(findings, stats) {
+  const restHint = stats ? 'Set stats: false to see the omitted findings in the job summary.' : undefined;
+  for (const line of formatAnnotations(findings, restHint)) {
     process.stdout.write(`${line}\n`);
   }
 }
@@ -645,6 +648,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
   let sarifFile;
   let base = null;
   let configChanged = false;
+  let baselineChanged = false;
   let linkBase = null;
   try {
     const validMaxScore = Number.isInteger(inputs.maxScore) && inputs.maxScore >= 0 && inputs.maxScore <= 100;
@@ -746,9 +750,10 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
         // A deleted .slopcheckrc.json is not in the list of files that were read.
         const used = inputs.config ? config.files : [CONFIG_FILE, ...config.files];
         configChanged = used.some((path) => changed.has(path));
+        baselineChanged = result.baselined !== undefined && baselineGrew(root, config.baseline, sha, changed);
       } catch (error) {
         if (inputs.scope !== 'all' || !(error instanceof SlopCheckError)) throw error;
-        process.stdout.write('::warning::slop-check: Cannot determine PR config changes without its base history.\n');
+        process.stdout.write('::warning::slop-check: Cannot determine PR config or baseline changes without its base history.\n');
       }
     }
     // A shallow single-branch checkout has no default base ref, so events without a base
@@ -799,8 +804,11 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
   if (configChanged) {
     process.stdout.write('::warning::slop-check: This pull request changes the slop-check config.\n');
   }
+  if (baselineChanged) {
+    process.stdout.write('::warning::slop-check: This pull request adds entries to the slop-check baseline.\n');
+  }
   if (inputs.annotations) {
-    writeAnnotations(result.findings);
+    writeAnnotations(result.findings, inputs.stats);
   }
   // After the annotations, since GitHub shows only the first few warnings of a step.
   for (const warning of result.notebookWarnings) {
@@ -828,7 +836,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
   const reportOptions = {
     checked: checkedInputs(inputs),
     marker, docsUrl: docsUrl(), fullReport: 'in the job log',
-    maxScore, scoreLimitHit, maxFindings, findingsLimitHit, maxWarnings, warningsLimitHit, failOn, failOnHit, configChanged, linkBase, stats: inputs.stats,
+    maxScore, scoreLimitHit, maxFindings, findingsLimitHit, maxWarnings, warningsLimitHit, failOn, failOnHit, configChanged, baselineChanged, linkBase, stats: inputs.stats,
   };
   if (env.GITHUB_STEP_SUMMARY) {
     appendFileSync(env.GITHUB_STEP_SUMMARY, formatMarkdown(result, { ...reportOptions, maxBytes: MAX_STEP_SUMMARY_BYTES }));
@@ -845,7 +853,7 @@ export async function runAction({ env, fetchFn, cwd, sleep = defaultSleep }) {
     });
     let failure;
     try {
-      const createIfMissing = inputs.comment === true || result.findings.length > 0 || configChanged;
+      const createIfMissing = inputs.comment === true || result.findings.length > 0 || configChanged || baselineChanged;
       failure = await upsertComment(env, inputs, prNumber, bodyFor, fetchFn, createIfMissing, marker, sleep);
     } catch (error) {
       failure = commentRequestFailure(error, inputs.token);

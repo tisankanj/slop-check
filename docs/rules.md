@@ -659,6 +659,32 @@ Not flagged: any suppression that names a rule or warning id, such as
 `// eslint-disable-next-line no-console`, `# noqa: E501`, `//nolint:errcheck`,
 `@SuppressWarnings("unchecked")` and `#pragma warning disable CS0168`.
 
+## unexplained-ignore
+
+Low. **Off by default.**
+
+Catches a `slop-check-ignore`, `slop-check-ignore-next-line`, `slop-check-ignore-file` or `slop-check-ignore-start`
+marker that gives no reason. A reason is text after `--` on the same line, behind the rule ids if there are any.
+A `slop-check-ignore-end` marker needs none.
+
+No marker hides this rule, and it reads the files that `slop-check-ignore-file` skips. As with the other rules, a
+diff shows only the markers on added lines. `slop-check-ignore` inside a sentence or a string counts only when it hides
+a finding on its line. Markers in commit messages are not read.
+
+Why: the report counts what the markers hide, but a reviewer cannot tell a sample on purpose from a shortcut.
+
+Why it is off: a marker without a reason was always valid. Turn it on if your team wants a reason for each.
+
+```js
+// Bad
+// slop-check-ignore-next-line debug-leftover
+debugger;
+
+// Good
+// slop-check-ignore-next-line debug-leftover -- opens the inspector for support
+debugger;
+```
+
 ## change-history-comment
 
 Medium. On by default.
@@ -940,7 +966,7 @@ user.passwordHash = await hashPassword(input.password);
 
 ## secret-fallback
 
-Medium. On by default. JavaScript, TypeScript, Vue and Svelte scripts, Python, Ruby, shell scripts (`.sh`, `.bash`,
+Medium. On by default. JavaScript, TypeScript, Vue and Svelte scripts, Python, Ruby, PHP, shell scripts (`.sh`, `.bash`,
 `.zsh`), YAML (`.yml`, `.yaml`) and Dockerfiles only. Skips test and example
 files, the same as `placeholder-value`.
 
@@ -961,7 +987,11 @@ Python `or 'x'`, bytes defaults (`os.getenv('SECRET_KEY', b'x')`), and `django-e
 `env.str('API_KEY', default='x')`, `config('SECRET_KEY', default='x')`), and Ruby's
 `ENV.fetch('NAME') { 'x' }` count too. In JavaScript and TypeScript the fallback can also sit on
 the next line, after or before the `||` or `??`. In Python the name and the default can sit on the
-two lines below the call. Vue and Svelte templates, comments, or messages that only name the code do not.
+two lines below the call.
+In PHP it reads `env('JWT_SECRET', 'x')`, `env('JWT_SECRET') ?: 'x'`, `getenv('JWT_SECRET') ?: 'x'`,
+`$_ENV['JWT_SECRET'] ?? 'x'` and `$_SERVER['JWT_SECRET'] ?? 'x'`, also with the `?:` or `??` on the next line.
+`getenv('JWT_SECRET') ?? 'x'` does not count, because `getenv()` gives `false` and PHP never uses the `'x'`.
+`$_SERVER` names that start with `HTTP_` are request headers and do not count. Vue and Svelte templates, comments, or messages that only name the code do not.
 A template value such as `'changeme'` belongs to `placeholder-value`, also when that rule is off.
 
 Why: when the variable is missing in production, the app starts anyway and signs its tokens

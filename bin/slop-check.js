@@ -36,7 +36,8 @@ Options:
   --stdin                  read a unified diff from standard input
   --stdin-filename <path>  check one unsaved file from standard input
   --quiet                  print nothing when there are no findings
-  --stats                  summarize findings by rule and top 10 files (also with --json)
+  --show-source            print the flagged line under each finding, except a secret that a rule finds
+  --stats                  summarize findings by rule and top 10 files (also with --json or --format markdown)
   --json                   print JSON instead of text
   --badge                  print a README badge for this score
   --format <name>          print a report in gitlab, github, sarif, markdown or junit format
@@ -79,6 +80,7 @@ const OPTIONS = {
   stdin: { type: 'boolean' },
   'stdin-filename': { type: 'string' },
   quiet: { type: 'boolean' },
+  'show-source': { type: 'boolean' },
   stats: { type: 'boolean' },
   json: { type: 'boolean' },
   badge: { type: 'boolean' },
@@ -527,8 +529,15 @@ function main() {
   if (flags.format && (flags.json || flags.badge)) {
     throw new SlopCheckError('use only one of --format, --json and --badge');
   }
-  if (flags.stats && (flags.format || flags.badge)) {
-    throw new SlopCheckError('--stats cannot be combined with --badge or --format');
+  if (flags.stats && (flags.badge || (flags.format && flags.format !== 'markdown'))) {
+    throw new SlopCheckError('--stats cannot be combined with --badge or --format other than markdown');
+  }
+  if (flags['show-source'] && flags.stats) {
+    throw new SlopCheckError('--show-source cannot be combined with --stats');
+  }
+  // With --output the text report still goes to stdout.
+  if (flags['show-source'] && flags.output === undefined && (flags.format || flags.json || flags.badge)) {
+    throw new SlopCheckError('--show-source needs the text report. Add --output to save the other report to a file.');
   }
   if (flags.quiet && (flags.format || flags.json || flags.badge)) {
     throw new SlopCheckError('--quiet cannot be combined with --json, --badge or --format');
@@ -661,7 +670,7 @@ function main() {
 
   const options = {
     maxScore, maxFindings, maxWarnings, failOn, passed,
-    scoreLimitHit, counted, warningCount, findingsLimitHit, warningsLimitHit, failOnHit, stats: flags.stats,
+    scoreLimitHit, counted, warningCount, findingsLimitHit, warningsLimitHit, failOnHit, stats: flags.stats, showSource: flags['show-source'],
   };
   if (flags.output !== undefined) {
     writeReport(flags.output, selectedReport(result, flags, options));
