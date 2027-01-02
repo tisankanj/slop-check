@@ -1898,6 +1898,32 @@ test('reports the annotation limit only when file findings exceed it', async (t)
   }
 });
 
+test('stats annotation hints point to the full report when stats are enabled', async (t) => {
+  const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false' } });
+  commitFile(repo, 'many.js', 'try { run(); } catch (error) {}\n'.repeat(10));
+
+  async function outputFor(stats) {
+    const { output } = await captureStdout(() => runAction({
+      env: { ...env, INPUT_STATS: stats },
+      fetchFn: fakeFetch([]).fetchFn,
+      cwd: repo,
+    }));
+    return output;
+  }
+
+  const withStats = await outputFor('true');
+  assert.match(
+    withStats,
+    /Annotated \d+ of \d+ file findings\. Set stats: false to see the omitted findings in the job summary\./,
+  );
+
+  const withoutStats = await outputFor('false');
+  assert.match(
+    withoutStats,
+    /Annotated \d+ of \d+ file findings\. See the job summary for the rest\./,
+  );
+});
+
 test('escapes commas and percent signs in file paths for annotations', async (t) => {
   const { repo, env } = setup(t, { inputs: { INPUT_COMMENT: 'false' } });
   commitFile(repo, 'a,b%c.js', 'debugger;\n');
