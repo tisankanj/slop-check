@@ -1394,8 +1394,9 @@ Thank you to everyone who has made slop-check better:
 [Khushal](https://github.com/Kswami3),
 [RITVIK](https://github.com/lowlevelbtw),
 [Rojhat Ürek](https://github.com/rojhaturek),
-[Brishab KC](https://github.com/brishabkc24) and
-[Syrah](https://github.com/syrah09).
+[Brishab KC](https://github.com/brishabkc24),
+[Syrah](https://github.com/syrah09) and
+[Satakshi Roy](https://github.com/Pawpawcodes).
 
 Want your name here? Pick up a [good first issue](https://github.com/tisankanj/slop-check/labels/good%20first%20issue).
 If you have already contributed, starring the repo also helps other developers find it.
