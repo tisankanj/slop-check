@@ -17,6 +17,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
   and its findings get that weight in the score, the gates and every report. An override of `removed-test` now also wins
   over `"warn"` in the top-level `rules`
   ([#1223](https://github.com/tisankanj/slop-check/pull/1223), [@Nitjsefnie](https://github.com/Nitjsefnie)).
+- A misspelled rule id gets a hint, such as `Did you mean "em-dash"?`, in the config warning and in the errors of
+  `--rule`, `--skip-rule` and `--explain`. Custom rule ids are part of the search, and exit codes do not change
+  ([#1227](https://github.com/tisankanj/slop-check/pull/1227), [@brishabkc24](https://github.com/brishabkc24)).
 - `secret-fallback` checks PHP: `env('JWT_SECRET', 'x')`, `getenv('DB_PASSWORD') ?: 'x'`, `$_ENV['API_TOKEN'] ?? 'x'` and
   `$_SERVER['API_TOKEN'] ?? 'x'`, so a score can go up
   ([#1103](https://github.com/tisankanj/slop-check/pull/1103), [@DonFazen](https://github.com/DonFazen)).
