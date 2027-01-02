@@ -192,7 +192,9 @@ exit 2 and asks for `scope: all` instead of passing with nothing checked. The `b
 replaces all of these.
 
 On a pull request, when the diff changes `.slopcheckrc.json` or a file it extends, the Action
-prints a warning and adds one line to the comment and job summary. The score and gates do not change.
+prints a warning and adds one line to the comment and job summary. It does the same when the diff adds entries to
+the baseline that the job reads with `scope: all`. A baseline that only loses entries gives no warning. The score and
+gates do not change.
 
 ### Under `pull_request_target`
 

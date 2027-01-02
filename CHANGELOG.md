@@ -10,6 +10,9 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - `secret-fallback` checks PHP: `env('JWT_SECRET', 'x')`, `getenv('DB_PASSWORD') ?: 'x'`, `$_ENV['API_TOKEN'] ?? 'x'` and
   `$_SERVER['API_TOKEN'] ?? 'x'`, so a score can go up
   ([#1103](https://github.com/tisankanj/slop-check/pull/1103), [@DonFazen](https://github.com/DonFazen)).
+- With `scope: all`, the Action warns when a pull request adds entries to the baseline in use, in the log, the comment
+  and the job summary. The score and the gates do not change
+  ([#1114](https://github.com/tisankanj/slop-check/pull/1114), [@Nitjsefnie](https://github.com/Nitjsefnie)).
 - New rule `removed-test` (low weight, on by default) reports a test file that lost tests when the diff
   removes more `it(`, `test(` or `def test_` lines than it adds, so a score can go up. The finding has no
   line number. `--all` stays quiet
