@@ -905,17 +905,28 @@ const PYTHON_SECRET_FALLBACK = new RegExp(
   `\\b(?:env(?:\\.str)?|config)\\(${QUOTED_SECRET_NAME}(?:,[^,\\n)]+)*,\\s*default\\s*=\\s*${PYTHON_NON_EMPTY_STRING}`,
   'g',
 );
+// PHP: env('NAME', 'x'), getenv('NAME') ?: 'x', $_ENV['NAME'] ?? 'x', $_SERVER['NAME'] ?? 'x'.
+// Backticks run a command there, and the second argument of getenv() is not a default. getenv() gives
+// false for a missing name, so `??` after it never uses the fallback. HTTP_ names are request headers.
+const PHP_NON_EMPTY_STRING = '(?:\'[^\']|"(?!\\$|\\{\\$)[^"])';
+const PHP_ENV_CALL = `(?<![\\w$>:])env\\(${QUOTED_SECRET_NAME}`;
+const PHP_ENV_ARRAY = `\\$_(?:ENV|SERVER)\\[\\s*['"](?!HTTP_)${SECRET_NAME}['"]\\s*\\]`;
+const PHP_SECRET_FALLBACKS = [
+  new RegExp(`${PHP_ENV_CALL},\\s*${PHP_NON_EMPTY_STRING}`, 'g'),
+  new RegExp(`(?:${PHP_ENV_CALL}\\)|${PHP_ENV_ARRAY})\\s*(?:\\?:|\\?\\?=?)\\s*${PHP_NON_EMPTY_STRING}`, 'g'),
+  new RegExp(`(?<![\\w$>:])getenv\\(${QUOTED_SECRET_NAME}(?:,\\s*\\w+\\s*)?\\)\\s*\\?:\\s*${PHP_NON_EMPTY_STRING}`, 'g'),
+];
 // `} = process.env`, but not a property of it, such as `} = process.env.config`.
 const ENV_DESTRUCTURE_TARGET = /\}\s*=\s*(?:process|Bun)\??\.env\b(?!\s*(?:\?\.|[.[]))/g;
 const DESTRUCTURED_SECRET_BINDING = new RegExp(
   `^(?:${PRIVATE_META_NAME}|\\[${QUOTED_PRIVATE_NAME}\\])(?:\\s*:\\s*[A-Za-z_$][\\w$]*)?\\s*=\\s*${NON_EMPTY_STRING}`,
 );
 // Most lines do not read the environment. This check first keeps the rule fast.
-const READS_ENVIRONMENT = /(?:process|Bun|import\.meta|Deno)\??\.env|environ|getenv|ENV|\b(?:env(?:\.str)?|config)\(/;
+const READS_ENVIRONMENT = /(?:process|Bun|import\.meta|Deno)\??\.env|environ|getenv|ENV|_SERVER|\b(?:env(?:\.str)?|config)\(/;
 // A formatter can break a fallback before or after its operator (#734).
-const ENDS_WITH_FALLBACK_OPERATOR = /(?:\|\||\?\?)=?\s*$/;
-const STARTS_WITH_FALLBACK_OPERATOR = /^\s*(?:\|\||\?\?)/;
-const SECRET_FALLBACK_EXTENSIONS = ['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'vue', 'svelte', 'astro', 'erb', 'ejs', 'py', 'rb'];
+const ENDS_WITH_FALLBACK_OPERATOR = /(?:\|\||\?\?|\?:)=?\s*$/;
+const STARTS_WITH_FALLBACK_OPERATOR = /^\s*(?:\|\||\?\?|\?:)/;
+const SECRET_FALLBACK_EXTENSIONS = ['js', 'jsx', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'vue', 'svelte', 'astro', 'erb', 'ejs', 'py', 'rb', 'php'];
 const SHELL_SECRET_FALLBACK_EXTENSIONS = ['sh', 'bash', 'zsh', 'yml', 'yaml', 'dockerfile', 'containerfile'];
 const SHELL_SECRET_FALLBACK = new RegExp(`\\$\\{${SECRET_NAME}:?-(?:[^}\\s"'\`$]+|"[^"$\`]+"|'[^']+')\\}`, 'y');
 
@@ -956,8 +967,8 @@ function hasShellSecretFallback(text, isYaml) {
 
 // False when `index` is in a comment or in the text of a string, so a message that only names the
 // code does not count. Code inside `${...}` or `#{...}` does. Scanning left to right keeps
-// multi-match lines linear.
-function createCodeReader(text, commentMarker, startsInString) {
+// multi-match lines linear. `commentStart` is a sticky pattern.
+function createCodeReader(text, commentStart, startsInString) {
   // The quotes and interpolations open at the current character, the innermost last.
   const open = startsInString ? ['`'] : [];
   let i = 0;
@@ -996,9 +1007,12 @@ function createCodeReader(text, commentMarker, startsInString) {
         }
         i = end + 2;
         continue;
-      } else if (text.startsWith(commentMarker, i)) {
-        closedByComment = true;
-        return false;
+      } else {
+        commentStart.lastIndex = i;
+        if (commentStart.test(text)) {
+          closedByComment = true;
+          return false;
+        }
       }
       i += 1;
     }
@@ -1146,6 +1160,21 @@ function hasDestructuredSecretFallback(text, startsInString) {
   return false;
 }
 
+function secretFallbackPatterns(extension) {
+  if (extension === 'php') {
+    return PHP_SECRET_FALLBACKS;
+  }
+  return extension === 'py' ? [...SECRET_FALLBACKS, PYTHON_SECRET_FALLBACK] : SECRET_FALLBACKS;
+}
+
+// PHP has both markers, and `#[` starts an attribute there.
+function commentStartPattern(extension) {
+  if (extension === 'php') {
+    return /\/\/|#(?!\[)/y;
+  }
+  return JAVASCRIPT_EXTENSIONS.includes(extension) ? /\/\//y : /#/y;
+}
+
 function hasSecretFallback(ctx) {
   if (isShellSecretFile(ctx.file)) {
     return hasShellSecretFallback(ctx.text, ['yml', 'yaml'].includes(ctx.file.extension));
@@ -1155,11 +1184,8 @@ function hasSecretFallback(ctx) {
   }
   const extension = ctx.blockExtension || ctx.file.extension;
   const isJs = JAVASCRIPT_EXTENSIONS.includes(extension);
-  const isPy = extension === 'py';
-  const commentMarker = isJs ? '//' : '#';
-  const patterns = isPy ? [...SECRET_FALLBACKS, PYTHON_SECRET_FALLBACK] : SECRET_FALLBACKS;
-  for (const pattern of patterns) {
-    const isCodeAt = createCodeReader(ctx.text, commentMarker, ctx.startsInString);
+  for (const pattern of secretFallbackPatterns(extension)) {
+    const isCodeAt = createCodeReader(ctx.text, commentStartPattern(extension), ctx.startsInString);
     for (const match of ctx.text.matchAll(pattern)) {
       if (isCodeAt(match.index)) {
         return true;
@@ -1181,7 +1207,7 @@ function isWrappedSecretFallback(ctx) {
     if (!/[(,]\s*$/.test(ctx.text) || ctx.next.isCommentLine) {
       return false;
     }
-  } else if (!JAVASCRIPT_EXTENSIONS.includes(extension)
+  } else if ((extension !== 'php' && !JAVASCRIPT_EXTENSIONS.includes(extension))
     || (!ENDS_WITH_FALLBACK_OPERATOR.test(ctx.text) && !STARTS_WITH_FALLBACK_OPERATOR.test(ctx.next.text))) {
     return false;
   }
@@ -1191,9 +1217,8 @@ function isWrappedSecretFallback(ctx) {
     parts.push(third.text);
   }
   const joined = parts.join(' ');
-  const isCodeAt = createCodeReader(joined, isPy ? '#' : '//', ctx.startsInString);
-  const patterns = isPy ? [...SECRET_FALLBACKS, PYTHON_SECRET_FALLBACK] : SECRET_FALLBACKS;
-  return patterns.some((pattern) => [...joined.matchAll(pattern)].some((match) => (
+  const isCodeAt = createCodeReader(joined, commentStartPattern(extension), ctx.startsInString);
+  return secretFallbackPatterns(extension).some((pattern) => [...joined.matchAll(pattern)].some((match) => (
     match.index < ctx.text.length && match.index + match[0].length > ctx.text.length && isCodeAt(match.index)
   )));
 }

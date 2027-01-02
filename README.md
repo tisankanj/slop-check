@@ -266,7 +266,7 @@ posts nothing. A wrong input value stops the run before it reads the folder, so 
 | `home-path` | medium | `'/home/jane/projects/shop/data.csv'`, `'/Users/jane/shop'`, `'C:\\Users\\jane\\shop'`, `file:///Users/jane/shop` |
 | `disclaimer-comment` | medium | `// In a real application you would ...`, `// This is a placeholder` and `// Simulate API call` outside tests |
 | `placeholder-value` | medium | `'your-api-key-here'`, `YOUR_API_KEY`, `REPLACE_ME`, unquoted YAML placeholders, and template blanks in Markdown and pull request text |
-| `secret-fallback` | medium | `process.env.JWT_SECRET \|\| 'secret'`, `os.environ.get('SECRET_KEY', 'x')`, `ENV.fetch('API_TOKEN', 'x')`, `${POSTGRES_PASSWORD:-postgres}` in JS, TS, Vue, Svelte, Python, Ruby, shell, YAML and Dockerfiles |
+| `secret-fallback` | medium | `process.env.JWT_SECRET \|\| 'secret'`, `os.environ.get('SECRET_KEY', 'x')`, `ENV.fetch('API_TOKEN', 'x')`, `env('JWT_SECRET', 'x')`, `${POSTGRES_PASSWORD:-postgres}` in JS, TS, Vue, Svelte, Python, Ruby, PHP, shell, YAML and Dockerfiles |
 | `restating-comment` | low | `// get user by id` above `getUserById(id)` |
 | `commented-out-code` | low | Two or more comment lines in a row that are all code |
 | `emoji-in-code` | low | Emoji in log calls and at the start of comments |

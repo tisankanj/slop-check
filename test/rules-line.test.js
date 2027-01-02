@@ -2394,6 +2394,59 @@ describe('secret-fallback', () => {
     assertClean('secret-fallback', 'examples/a.js', "const secret = process.env.JWT_SECRET || 'x';");
     assertClean('secret-fallback', 'a.js', "const secret = process.env.JWT_SECRET || 'changeme';");
   });
+  test('flags PHP secrets with a fallback (#906)', () => {
+    assertFlags('secret-fallback', 'config.php', "'key' => env('JWT_SECRET', 'change-this-secret'),");
+    assertFlags('secret-fallback', 'config.php', "'db' => getenv('DB_PASSWORD') ?: 'root',");
+    assertFlags('secret-fallback', 'config.php', "'api' => $_ENV['STRIPE_API_KEY'] ?? 'sk_test_local',");
+    assertFlags('secret-fallback', 'config.php', '$key = $_SERVER["APP_SECRET"] ?? "dev";');
+    assertFlags('secret-fallback', 'config.php', "$_ENV['APP_SECRET'] ??= 'dev';");
+    assertFlags('secret-fallback', 'config.php', "$key = env('API_TOKEN') ?: 'dev';");
+    assertFlags('secret-fallback', 'config.php', "$key = (string) (getenv('API_TOKEN', true) ?: 'dev');");
+    assertFlags('secret-fallback', 'config.php', "$key = \\env('API_TOKEN', 'dev');");
+    assertFlags('secret-fallback', 'page.phtml', "<?= sign(env('API_TOKEN', 'dev')) ?>");
+    assertFlags('secret-fallback', 'config.php', "#[Pure] fn () => env('API_TOKEN', 'dev');");
+    for (const wrapped of [
+      ["$key = getenv('APP_SECRET')", "    ?: 'dev';"],
+      ["$key = getenv('APP_SECRET') ?:", "    'dev';"],
+    ]) {
+      assert.ok(ruleIds('config.php', wrapped).includes('secret-fallback'));
+    }
+  });
+  test('leaves PHP reads without a public fallback alone (#906)', () => {
+    for (const code of [
+      "env('JWT_SECRET')",
+      "env('JWT_SECRET', '')",
+      "env('JWT_SECRET', null)",
+      "env('TOKEN_TTL', '60')",
+      "env('JWT_SECRET', $default)",
+      "env('JWT_SECRET', env('OLD_SECRET'))",
+      'env(\'JWT_SECRET\', "$prefix-key")',
+      'env(\'JWT_SECRET\', "{$config->secret}")',
+      "getenv('JWT_SECRET') ?: null",
+      "getenv('JWT_SECRET') ?: throw new RuntimeException('JWT_SECRET is not set')",
+      "getenv('JWT_SECRET') ?: `read-secret`",
+      // PHP reads the second argument as local_only, and false ?? 'dev' is false.
+      "getenv('JWT_SECRET', 'dev')",
+      "getenv('JWT_SECRET') ?? 'dev'",
+      "$_ENV['JWT_SECRET'] ?? ''",
+      // A request header, not a variable of the server.
+      "$_SERVER['HTTP_X_API_TOKEN'] ?? 'none'",
+      "$this->env('JWT_SECRET', 'dev')",
+      "Settings::env('JWT_SECRET', 'dev')",
+      "env('JWT_SECRET', 'changeme')",
+    ]) {
+      assertClean('secret-fallback', 'config.php', `$value = ${code};`);
+    }
+  });
+  test('leaves PHP comments, messages and tests that name a fallback alone (#906)', () => {
+    assertClean('secret-fallback', 'config.php', "// env('JWT_SECRET', 'dev')");
+    assertClean('secret-fallback', 'config.php', "# env('JWT_SECRET', 'dev')");
+    assertClean('secret-fallback', 'config.php', "load(); // was env('JWT_SECRET', 'dev')");
+    assertClean('secret-fallback', 'config.php', "load(); # was env('JWT_SECRET', 'dev')");
+    assertClean('secret-fallback', 'config.php', "load(/* env('JWT_SECRET', 'dev') */);");
+    assertClean('secret-fallback', 'config.php', 'fail("do not write env(\'JWT_SECRET\', \'dev\')");');
+    assertClean('secret-fallback', 'tests/AuthTest.php', "$key = env('JWT_SECRET', 'dev');");
+  });
   test('flags process.env destructuring defaults and leaves non-defaults and other objects alone (#427)', () => {
     assertFlags('secret-fallback', 'a.js', "const { JWT_SECRET = 'dev' } = process.env;");
     assertFlags('secret-fallback', 'a.js', 'const { PORT = "3000", JWT_SECRET: secret = "dev" } = process.env;');

@@ -940,7 +940,7 @@ user.passwordHash = await hashPassword(input.password);
 
 ## secret-fallback
 
-Medium. On by default. JavaScript, TypeScript, Vue and Svelte scripts, Python, Ruby, shell scripts (`.sh`, `.bash`,
+Medium. On by default. JavaScript, TypeScript, Vue and Svelte scripts, Python, Ruby, PHP, shell scripts (`.sh`, `.bash`,
 `.zsh`), YAML (`.yml`, `.yaml`) and Dockerfiles only. Skips test and example
 files, the same as `placeholder-value`.
 
@@ -961,7 +961,11 @@ Python `or 'x'`, bytes defaults (`os.getenv('SECRET_KEY', b'x')`), and `django-e
 `env.str('API_KEY', default='x')`, `config('SECRET_KEY', default='x')`), and Ruby's
 `ENV.fetch('NAME') { 'x' }` count too. In JavaScript and TypeScript the fallback can also sit on
 the next line, after or before the `||` or `??`. In Python the name and the default can sit on the
-two lines below the call. Vue and Svelte templates, comments, or messages that only name the code do not.
+two lines below the call.
+In PHP it reads `env('JWT_SECRET', 'x')`, `env('JWT_SECRET') ?: 'x'`, `getenv('JWT_SECRET') ?: 'x'`,
+`$_ENV['JWT_SECRET'] ?? 'x'` and `$_SERVER['JWT_SECRET'] ?? 'x'`, also with the `?:` or `??` on the next line.
+`getenv('JWT_SECRET') ?? 'x'` does not count, because `getenv()` gives `false` and PHP never uses the `'x'`.
+`$_SERVER` names that start with `HTTP_` are request headers and do not count. Vue and Svelte templates, comments, or messages that only name the code do not.
 A template value such as `'changeme'` belongs to `placeholder-value`, also when that rule is off.
 
 Why: when the variable is missing in production, the app starts anyway and signs its tokens
