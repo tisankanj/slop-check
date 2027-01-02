@@ -239,6 +239,75 @@ describe('edit-marker', () => {
   });
 });
 
+describe('truncation-notice', () => {
+  const rule = new Set(['truncation-notice']);
+  function findings(path, text, fenceKnown = true) {
+    const lines = text.map((lineText, index) => ({ number: index + 1, text: lineText }));
+    const known = fenceKnown ? lines : null;
+    return checkFile({ path, lines, sourceLines: known, markerLines: known, fenceKnown }, rule).map((finding) => finding.line);
+  }
+
+  test('flags a line that is only the notice of a tool (#880)', () => {
+    for (const line of [
+      '[... 120 lines omitted ...]',
+      '[... 45 lines truncated ...]',
+      '[... 1 line omitted ...]',
+      '[… 1,204 lines omitted …]',
+      '[...120 lines omitted...]',
+      '… +123 lines',
+      '... +1 line',
+      '… +123 lines (ctrl+o to expand)',
+      '[truncated]',
+      '[output truncated]',
+      '<truncated>',
+    ]) {
+      for (const path of ['src/a.js', 'src/a.py', 'src/a.sql', 'README.md', 'notes.txt']) {
+        assertFlags('truncation-notice', path, line);
+        assertFlags('truncation-notice', path, `${line}  `);
+      }
+    }
+    assertFlags('truncation-notice', 'src/a.js', '  [... 120 lines omitted ...]');
+    assert.deepEqual(findings('src/a.vue', ['<script>', '[... 120 lines omitted ...]', '</script>']), [2]);
+    assert.deepEqual(findings('a.toml', ['[... 120 lines omitted ...]']), [1]);
+    assert.deepEqual(ruleIds('src/a.js', ['const a = 1;', '[... 120 lines omitted ...]'], DEFAULT_RULES), ['truncation-notice']);
+  });
+
+  test('leaves prose, code, strings and quoted notices alone', () => {
+    const fence = '\x60\x60\x60';
+    for (const [path, line] of [
+      ['src/a.js', '// The log line is truncated at 80 characters'],
+      ['src/a.js', "text.slice(0, 10) + '[truncated]'"],
+      ['src/a.js', "'[... 120 lines omitted ...]',"],
+      ['src/a.js', 'return [truncated];'],
+      // A dependency list on a line of its own.
+      ['src/a.jsx', '    [truncated]'],
+      ['src/a.cs', '[Truncated]'],
+      ['src/a.py', '[... for line in lines]'],
+      ['a.ini', '[truncated]'],
+      ['a.toml', '[truncated]'],
+      ['README.md', '`[... 45 lines truncated ...]`'],
+      ['README.md', 'The log then says [truncated]'],
+      ['README.md', '[truncated]: https://example.org/'],
+      ['README.md', '    … +123 lines'],
+      ['README.md', '\t[output truncated]'],
+      ['a.yml', '  [... 120 lines omitted ...]'],
+      ['src/a.html', '[truncated]'],
+      ['a.xml', '<truncated>'],
+      ['test/a.js', '[... 120 lines omitted ...]'],
+      ['examples/a.js', '[... 120 lines omitted ...]'],
+      ['test/fixtures/a.js', '[... 120 lines omitted ...]'],
+    ]) {
+      assertClean('truncation-notice', path, line);
+    }
+    assert.deepEqual(findings('src/a.js', ['const sample = `', '[truncated]', '… +123 lines', '`;']), []);
+    assert.deepEqual(findings('src/a.py', ['SAMPLE = """', '[... 120 lines omitted ...]', '"""']), []);
+    assert.deepEqual(findings('src/a.py', ['def f():', '    """', '    [... 120 lines omitted ...]', '    """', '    return 1']), []);
+    assert.deepEqual(findings('README.md', [fence, '[... 45 lines truncated ...]', fence, '[truncated]']), [4]);
+    // With --stdin a fence above the change is not known.
+    assert.deepEqual(findings('README.md', ['[truncated]'], false), []);
+  });
+});
+
 describe('chat markers quoted as code (#914)', () => {
   for (const [rule, marker, bare] of [
     ['chat-citation', ':contentReference[oaicite:0]', 'Done citeturn0search1'],

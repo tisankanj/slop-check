@@ -183,6 +183,11 @@ test('model-control-tag runs on commit messages', () => {
   assert.deepEqual(ruleIds('fix: strip `<|im_end|>` token', DEFAULT_RULES), []);
 });
 
+test('truncation-notice runs on commit messages', () => {
+  assert.deepEqual(ruleIds('fix: keep retries capped\n\n[... 12 lines omitted ...]', DEFAULT_RULES), ['truncation-notice']);
+  assert.deepEqual(ruleIds('fix: cut long logs\n\nA cut log ends in `[truncated]`.', DEFAULT_RULES), []);
+});
+
 test('chat-tracking-link runs on commit messages', () => {
   assert.deepEqual(ruleIds('docs: see https://nodejs.org/api/fs.html?utm_source=chatgpt.com', DEFAULT_RULES), ['chat-tracking-link']);
   assert.deepEqual(ruleIds('docs: see https://example.org/fs?utm_source=newsletter', DEFAULT_RULES), []);

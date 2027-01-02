@@ -245,6 +245,31 @@ Bad:  <<<<<<< SEARCH
 Good: const a = 2;
 ```
 
+## truncation-notice
+
+High. On by default. Skips strings, docstrings, test files, fixtures, examples and Markdown code blocks.
+Reads code, Markdown, text files and commit messages; in HTML, Vue, Svelte and Astro files it reads
+script and style blocks, not the page text. With `--stdin` the rule stays quiet in Markdown files,
+because a fence above the change is not known.
+
+Catches a line that is only the notice a tool prints in place of the lines it left out:
+
+- `[... 120 lines omitted ...]` and `[... 45 lines truncated ...]`;
+- `… +123 lines`, also with a hint in parentheses after it;
+- `[output truncated]`;
+- `[truncated]` and `<truncated>` at the start of the line. Indented, they can be an array or an element.
+
+`[truncated]` is not flagged in YAML, TOML and settings files such as `.ini`, where it can be a list or the header of
+a section. An indented line in a YAML file stays quiet too, because it can be the text of a block value.
+
+Why: a coding tool shows only part of a long file and marks the gap. When that text is written back,
+the real lines are lost and the notice stays.
+
+```text
+Bad:  [... 120 lines omitted ...]
+Good: const shown = text.slice(0, 10) + '[truncated]';
+```
+
 ## source-code-fence
 
 High. On by default. Skips fixtures. Checks only added lines that are the first or last

@@ -212,6 +212,17 @@ export function suggestKey(key, knownKeys = KNOWN_KEYS) {
   return best;
 }
 
+// ` Did you mean "em-dash"?` for a rule id that is close to a known one, or nothing.
+export function ruleHint(id, knownIds) {
+  const suggestion = suggestKey(id, knownIds);
+  return suggestion ? ` Did you mean "${suggestion}"?` : '';
+}
+
+function unknownRuleWarning(id, location, knownIds) {
+  const hint = ruleHint(id, knownIds);
+  return `unknown rule "${id}" in ${location}${hint && `.${hint}`}`;
+}
+
 function readRules(rawRules, knownIds, warnings, location, deferUnknown = false) {
   const rules = {};
   for (const [id, value] of Object.entries(rawRules)) {
@@ -225,7 +236,7 @@ function readRules(rawRules, knownIds, warnings, location, deferUnknown = false)
           warnings.push({ unknownRule: id, location, badValue: value });
         }
       } else {
-        warnings.push(`unknown rule "${id}" in ${location}`);
+        warnings.push(unknownRuleWarning(id, location, knownIds));
       }
     } else if (!validValue) {
       warnings.push(`rule "${id}" in ${location} must be ${RULE_VALUES_TEXT}`);
@@ -628,7 +639,7 @@ function mergeConfigs(configs) {
         if (item.target) {
           delete item.target[item.unknownRule];
         }
-        merged.warnings.push(`unknown rule "${item.unknownRule}" in ${item.location}`);
+        merged.warnings.push(unknownRuleWarning(item.unknownRule, item.location, knownIds));
       }
     }
     const overrides = part.overrides.filter((override) => Object.keys(override.rules).length > 0);
@@ -1031,7 +1042,7 @@ function knownRules(ruleIds, config) {
   const knownIds = allRules(config).map((rule) => rule.id);
   const unknown = ruleIds.find((ruleId) => !knownIds.includes(ruleId));
   if (unknown !== undefined) {
-    throw new SlopCheckError(`unknown rule "${unknown}". Valid rules: ${knownIds.join(', ')}`);
+    throw new SlopCheckError(`unknown rule "${unknown}".${ruleHint(unknown, knownIds)} Valid rules: ${knownIds.join(', ')}`);
   }
   return [...new Set(ruleIds)];
 }

@@ -1028,3 +1028,22 @@ test('config rejects customRules patterns with nested repeats so slow patterns f
     assert.match(config.errors[0], /nested repeats/);
   }
 });
+
+test('an unknown rule in the config gets a hint when a rule id is close (#1185)', (t) => {
+  const typo = loadConfig(dirWithConfig(t, '{ "rules": { "emdash": "on", "buzzwords": "off", "nope": "off" } }'));
+  assert.deepEqual(typo.warnings, [
+    'unknown rule "emdash" in .slopcheckrc.json. Did you mean "em-dash"?',
+    'unknown rule "buzzwords" in .slopcheckrc.json. Did you mean "buzzword"?',
+    'unknown rule "nope" in .slopcheckrc.json',
+  ]);
+
+  // A custom rule id is part of the search, also one that an extended file defines.
+  const custom = { customRules: [{ id: 'no-fixme', pattern: 'FIXME', message: 'FIXME left' }] };
+  const own = loadConfig(dirWithConfig(t, JSON.stringify({ ...custom, rules: { 'no-fixmes': 'off' } })));
+  assert.deepEqual(own.warnings, ['unknown rule "no-fixmes" in .slopcheckrc.json. Did you mean "no-fixme"?']);
+  const dir = dirWithConfig(t, JSON.stringify({ extends: './base.json', rules: { 'nofixme': 'warn' }, overrides: [{ files: ['src/**'], rules: { 'empty-catchh': 'off' } }] }));
+  writeFileSync(join(dir, 'base.json'), JSON.stringify(custom));
+  const extended = loadConfig(dir);
+  assert.ok(extended.warnings.includes('unknown rule "nofixme" in .slopcheckrc.json. Did you mean "no-fixme"?'), extended.warnings.join('\n'));
+  assert.ok(extended.warnings.some((w) => /^unknown rule "empty-catchh" in .*\. Did you mean "empty-catch"\?$/.test(w)), extended.warnings.join('\n'));
+});

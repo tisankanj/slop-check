@@ -144,6 +144,22 @@ function isPlaceholderPythonTest(ctx) {
 // flagged: it is also a Markdown heading underline, and the other markers are enough.
 const EDIT_MARKER = /^(?:(?:<{7}|>{7}) \w|\*\*\* (?:Begin Patch|End Patch)(?:\s|$)|\*\*\* (?:Update|Add|Delete) File: )/;
 
+// What a tool prints in place of the lines it left out, on a line of its own.
+const TRUNCATION_NOTICE = /^(?:\[(?:\.{3}|…) ?\d[\d,]* lines? (?:omitted|truncated) ?(?:\.{3}|…)\]|(?:\.{3}|…) \+\d[\d,]* lines?(?: \([^()]*\))?|\[output truncated\])$/;
+
+function isTruncationNotice(ctx) {
+  if (ctx.isMarkup || ctx.isDocstring || ctx.isDoc || ctx.startsInString || ctx.isStringLine || inMarkdownExample(ctx)) {
+    return false;
+  }
+  // Without an indent, since `[truncated]` can be an array in code and `<truncated>` an element.
+  const line = ctx.text.trimEnd();
+  if (line === '<truncated>') return true;
+  // In a settings file it is the header of a section.
+  if (line === '[truncated]') return !CONFIG_EXTENSIONS.includes(ctx.file.extension);
+  if (isYamlBlockText(ctx) || (ctx.file.style === 'text' && /^(?: {4}|\t)/.test(line))) return false;
+  return TRUNCATION_NOTICE.test(line.trimStart());
+}
+
 // Citation markers copied from a chat window. They mean nothing outside the chat.
 const CHAT_CITATIONS = [
   /\boai(?:cite|_citation)\b/i,
@@ -2262,6 +2278,15 @@ export const RULES = [
       ctx.text === '+++++++ REPLACE' ||
       (ctx.text === '------- SEARCH' && ctx.file.style !== 'dash')
     ),
+  },
+  {
+    id: 'truncation-notice',
+    weight: HIGH,
+    defaultOn: true,
+    scope: 'line',
+    message: 'A tool left lines out here. Put the real lines back.',
+    appliesTo: (file) => !file.isTest && !file.isFixture && !file.isExample,
+    check: isTruncationNotice,
   },
   {
     id: 'source-code-fence',
