@@ -123,6 +123,15 @@ test('isTestFile knows the Flutter end-to-end test folders (#891)', () => {
   }
 });
 
+test('isTestFile knows the integration-tests, e2e-tests, unit-tests and unittests folders (#1198)', () => {
+  for (const path of ['integration-tests/login.ts', 'e2e-tests/cart.ts', 'unit-tests/cart.py', 'unittests/cart.py', 'packages/shop/e2e-tests/helpers/login.ts']) {
+    assert.equal(isTestFile(path), true, path);
+  }
+  for (const path of ['src/main/app.ts', 'load-tests-tool/app.ts', 'contests/a.ts', 'integration_tests/app.dart']) {
+    assert.equal(isTestFile(path), false, path);
+  }
+});
+
 test('isTestFile knows Kotlin and C# test names and source sets (#188)', () => {
   for (const path of ['src/CartTest.kt', 'src/CartTests.cs', 'Cart.Tests.cs', 'Cart.Tests/Support/Fake.cs',
     'Cart.UnitTests/Fake.cs', 'Cart.IntegrationTests/Fake.cs', 'cart.tests/Fake.cs',

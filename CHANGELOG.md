@@ -5,6 +5,12 @@ Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Fixed
+
+- Files in `integration-tests/`, `e2e-tests/`, `unit-tests/` and `unittests/` folders are test files, so they no longer get
+  product-code findings such as `debug-leftover`. `integration_tests/` stays product code
+  ([#1198](https://github.com/tisankanj/slop-check/issues/1198)).
+
 ### Added
 
 - `secret-fallback` checks PHP: `env('JWT_SECRET', 'x')`, `getenv('DB_PASSWORD') ?: 'x'`, `$_ENV['API_TOKEN'] ?? 'x'` and
